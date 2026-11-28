@@ -1,0 +1,10 @@
+# Archivos generados por NetBeans y Java
+**/build/
+**/dist/
+**/nbproject/private/
+*.class
+*.log
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db

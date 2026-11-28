@@ -17,6 +17,7 @@ public class CanalMensajesTest {
 
     private static final String CAMPO_FOLIO = "folio";
     private static final String VALOR_FOLIO = "ORD-0001";
+    private static final byte[] SIN_DATOS = {};
     private static final int LONGITUD_CERO = 0;
     private static final int BYTE_EXTRA = 1;
 
@@ -30,7 +31,7 @@ public class CanalMensajesTest {
 
     @Test(expected = EOFException.class)
     public void recibir_FlujoVacio_LanzaFinDeArchivo() throws IOException {
-        crearCanalDeLectura(new byte[0]).recibir();
+        crearCanalDeLectura(SIN_DATOS).recibir();
     }
 
     @Test(expected = ExcepcionProtocolo.class)
@@ -45,13 +46,13 @@ public class CanalMensajesTest {
 
     @Test(expected = ExcepcionProtocolo.class)
     public void enviarTrama_ContenidoMayorAlMaximo_LanzaExcepcion() throws IOException {
-        CanalMensajes canal = new CanalMensajes(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
+        CanalMensajes canal = new CanalMensajes(new ByteArrayInputStream(SIN_DATOS), new ByteArrayOutputStream());
         canal.enviarTrama(new byte[CanalMensajes.TAMANO_MAXIMO_TRAMA + BYTE_EXTRA]);
     }
 
     private static byte[] escribirMensaje(Mensaje mensaje) throws IOException {
         ByteArrayOutputStream flujoSalida = new ByteArrayOutputStream();
-        new CanalMensajes(new ByteArrayInputStream(new byte[0]), flujoSalida).enviar(mensaje);
+        new CanalMensajes(new ByteArrayInputStream(SIN_DATOS), flujoSalida).enviar(mensaje);
         return flujoSalida.toByteArray();
     }
 

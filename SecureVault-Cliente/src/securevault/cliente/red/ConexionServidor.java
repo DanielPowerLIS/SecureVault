@@ -11,8 +11,7 @@ import securevault.comun.protocolo.Mensaje;
 public interface ConexionServidor {
 
     /**
-     * Envía una petición y espera la respuesta. Bloquea el hilo que la
-     * llama, por eso las pantallas la usan a través de {@link EjecutorPeticiones}.
+     * Envía una petición y espera la respuesta.
      *
      * @param peticion mensaje para el servidor
      * @return respuesta del servidor, exitosa o con código de error

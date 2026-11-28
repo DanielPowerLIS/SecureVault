@@ -3,7 +3,6 @@ package securevault.server.red;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -14,13 +13,10 @@ import securevault.comun.protocolo.Mensaje;
 
 /**
  * Atiende una conexión en su propio hilo: recibe peticiones, las despacha y
- * envía las respuestas hasta que el otro extremo cierra, deja de enviar
- * durante {@link #TIEMPO_ESPERA_MS} o manda una trama inválida.
+ * envía las respuestas hasta que el otro extremo cierra o manda una trama
+ * inválida.
  */
 final class AtencionConexion implements Runnable {
-
-    /** Milisegundos sin recibir datos antes de cerrar la conexión. */
-    static final int TIEMPO_ESPERA_MS = 30_000;
 
     private static final Logger REGISTRO = Logger.getLogger(AtencionConexion.class.getName());
     private static final String MENSAJE_CONEXION_NULA = "La conexión es obligatoria";
@@ -50,7 +46,6 @@ final class AtencionConexion implements Runnable {
     @Override
     public void run() {
         try (Socket socket = conexion) {
-            socket.setSoTimeout(TIEMPO_ESPERA_MS);
             atenderMensajes(new CanalMensajes(socket.getInputStream(), socket.getOutputStream()));
         } catch (IOException excepcion) {
             REGISTRO.log(Level.WARNING, MENSAJE_CONEXION_FALLIDA, excepcion);
@@ -63,8 +58,6 @@ final class AtencionConexion implements Runnable {
             try {
                 canal.enviar(responder(canal.recibir()));
             } catch (EOFException excepcion) {
-                conexionAbierta = false;
-            } catch (SocketTimeoutException excepcion) {
                 conexionAbierta = false;
             } catch (ExcepcionProtocolo excepcion) {
                 canal.enviar(Mensaje.crearError(CodigoError.MENSAJE_INVALIDO));

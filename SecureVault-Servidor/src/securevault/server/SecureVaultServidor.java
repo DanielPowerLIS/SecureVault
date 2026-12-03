@@ -1,35 +1,77 @@
 package securevault.server;
 
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import securevault.server.datos.ConexionBD;
+import securevault.server.datos.TokenRevocadoRepository;
+import securevault.server.datos.UsuarioRepository;
 import securevault.server.red.DespachadorMensajes;
 import securevault.server.red.ServidorCentral;
 
-/**
- * Punto de entrada del servidor central. Registra un manejador por cada
- * tipo de mensaje y después abre el puerto.
- *
- * @author jdani
- */
 public class SecureVaultServidor {
 
-    /** Puerto local en el que el servidor central espera al proxy. */
     public static final int PUERTO = 5050;
 
-    private static final Logger REGISTRO = Logger.getLogger(SecureVaultServidor.class.getName());
-    private static final String MENSAJE_PUERTO_NO_DISPONIBLE = "El servidor central no pudo abrir el puerto o dejó de aceptar conexiones";
+    private static final Logger REGISTRO =
+            Logger.getLogger(SecureVaultServidor.class.getName());
 
-    /**
-     * @param args the command line arguments
-     */
     public static void main(String[] args) {
-        DespachadorMensajes despachador = new DespachadorMensajes();
-        ServidorCentral servidor = new ServidorCentral(PUERTO, despachador);
+        final ConexionBD conexionBD;
+
+        try {
+            conexionBD = ConexionBD.cargarDesdeArchivo();
+        } catch (IOException excepcion) {
+            REGISTRO.log(
+                    Level.SEVERE,
+                    "No se pudo cargar la configuración JDBC.",
+                    excepcion);
+            return;
+        }
+
+        try (Connection conexion = conexionBD.abrir()) {
+            if (!conexion.isValid(3)) {
+                throw new SQLException("La conexión JDBC no es válida.");
+            }
+        } catch (SQLException excepcion) {
+            REGISTRO.log(
+                    Level.SEVERE,
+                    "No se pudo conectar a MySQL.",
+                    excepcion);
+            return;
+        }
+
+        UsuarioRepository usuarios =
+                new UsuarioRepository(conexionBD);
+
+        TokenRevocadoRepository tokensRevocados =
+                new TokenRevocadoRepository(conexionBD);
+
+        DespachadorMensajes despachador =
+                new DespachadorMensajes();
+
+        /*
+         * Cuando existan los manejadores, se registrarán aquí.
+         * Cada manejador recibirá el repositorio que necesite.
+         *
+         * Ejemplo conceptual:
+         * despachador.registrar(TipoMensaje.INICIAR_SESION,
+         *         new ManejadorInicioSesion(usuarios));
+         */
+
+        ServidorCentral servidor =
+                new ServidorCentral(PUERTO, despachador);
+
         try {
             servidor.iniciar();
         } catch (IOException excepcion) {
-            REGISTRO.log(Level.SEVERE, MENSAJE_PUERTO_NO_DISPONIBLE, excepcion);
+            REGISTRO.log(
+                    Level.SEVERE,
+                    "El servidor central no pudo abrir el puerto "
+                    + "o dejó de aceptar conexiones.",
+                    excepcion);
         }
     }
 }

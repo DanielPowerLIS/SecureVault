@@ -1,11 +1,13 @@
 package securevault.server.red;
 
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
+import securevault.server.datos.UsuarioRepository;
+import securevault.server.datos.TokenRevocadoRepository;
+import java.util.Objects;
 
 /**
  * Envía cada petición al {@link ManejadorMensaje} registrado para su tipo.
@@ -18,13 +20,17 @@ public final class DespachadorMensajes {
     private static final String MENSAJE_MANEJADOR_NULO = "El manejador es obligatorio";
     private static final String MENSAJE_PETICION_NULA = "La petición es obligatoria";
     private static final String MENSAJE_TIPO_REPETIDO = "Ya hay un manejador registrado para el tipo ";
+    private final UsuarioRepository usuarios;
+    private final TokenRevocadoRepository tokensRevocados;
 
     private final Map<TipoMensaje, ManejadorMensaje> manejadores;
 
     /**
      * Crea un despachador sin manejadores.
      */
-    public DespachadorMensajes() {
+    public DespachadorMensajes(UsuarioRepository usuarios, TokenRevocadoRepository tokensRevocados) {
+        this.usuarios = Objects.requireNonNull(usuarios);
+        this.tokensRevocados = Objects.requireNonNull(tokensRevocados);
         this.manejadores = new ConcurrentHashMap<>();
     }
 

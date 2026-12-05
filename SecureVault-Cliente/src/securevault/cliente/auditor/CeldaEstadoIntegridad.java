@@ -1,6 +1,7 @@
 package securevault.cliente.auditor;
 
 import javafx.scene.control.TableCell;
+import javafx.scene.paint.Color;
 
 /**
  *
@@ -11,29 +12,19 @@ final class CeldaEstadoIntegridad extends TableCell<RegistroBitacora, EstadoInte
     private static final String TEXTO_VERIFICADO = "✓ Verificado";
     private static final String TEXTO_CORROMPIDO = "✗ Corrompido";
     private static final String TEXTO_SIN_AUDITAR = "Sin auditar";
-    private static final String CLASE_VERIFICADO = "verificado";
-    private static final String CLASE_CORROMPIDO = "corrompido";
-    private static final String CLASE_SIN_AUDITAR = "sin-auditar";
 
-    /**
-     * Pinta el resultado con su texto y su color.
-     */
     @Override
     protected void updateItem(EstadoIntegridad estado, boolean vacia) {
         super.updateItem(estado, vacia);
-        getStyleClass().removeAll(CLASE_VERIFICADO, CLASE_CORROMPIDO, CLASE_SIN_AUDITAR);
         boolean sinEstado = vacia || estado == null;
         if (sinEstado) {
             setText(null);
         } else {
             setText(textoDe(estado));
-            getStyleClass().add(claseDe(estado));
+            setTextFill(colorDe(estado));
         }
     }
 
-    /**
-     * Devuelve el texto que se ve en la celda.
-     */
     private static String textoDe(EstadoIntegridad estado) {
         String texto;
         switch (estado) {
@@ -50,22 +41,19 @@ final class CeldaEstadoIntegridad extends TableCell<RegistroBitacora, EstadoInte
         return texto;
     }
 
-    /**
-     * Devuelve la clase de estilo que le da el color.
-     */
-    private static String claseDe(EstadoIntegridad estado) {
-        String clase;
+    private static Color colorDe(EstadoIntegridad estado) {
+        Color color;
         switch (estado) {
             case VERIFICADO:
-                clase = CLASE_VERIFICADO;
+                color = Color.GREEN;
                 break;
             case CORROMPIDO:
-                clase = CLASE_CORROMPIDO;
+                color = Color.RED;
                 break;
             default:
-                clase = CLASE_SIN_AUDITAR;
+                color = Color.GRAY;
                 break;
         }
-        return clase;
+        return color;
     }
 }

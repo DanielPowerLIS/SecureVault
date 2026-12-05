@@ -37,24 +37,15 @@ public final class ControladorAuditor {
     @FXML
     private Label estado;
 
-    /**
-     * Pone en la tabla los registros recibidos.
-     */
     public void mostrarRegistros(List<RegistroBitacora> registros) {
         Objects.requireNonNull(registros, MENSAJE_REGISTROS_NULOS);
         tabla.setItems(FXCollections.observableArrayList(registros));
     }
 
-    /**
-     * Muestra un aviso debajo de la tabla.
-     */
     public void mostrarEstado(String mensaje) {
         estado.setText(Objects.requireNonNull(mensaje, MENSAJE_ESTADO_NULO));
     }
 
-    /**
-     * Le dice a cada columna qué dato mostrar.
-     */
     @FXML
     private void initialize() {
         columnaFecha.setCellValueFactory(celda -> new ReadOnlyStringWrapper(celda.getValue().getFecha()));
@@ -64,19 +55,13 @@ public final class ControladorAuditor {
         columnaResultado.setCellFactory(columna -> new CeldaEstadoIntegridad());
     }
 
-    /**
-     * Pide al servidor los registros de la bitácora.
-     */
     @FXML
     private void consultarBitacora() {
-        // TODO: pedir bitacora y llenar tabla
+        // TODO: consultar bitacora
     }
 
-    /**
-     * Pide al servidor revisar la cadena de la bitácora.
-     */
     @FXML
     private void auditarIntegridad() {
-        // TODO: hacer auditoria y poner resultado
+        // TODO: auditar
     }
 }

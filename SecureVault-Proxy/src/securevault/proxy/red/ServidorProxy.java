@@ -32,13 +32,13 @@ public final class ServidorProxy {
      * Abre el puerto y recibe clientes.
      */
     public void iniciar() throws IOException {
-        // TODO: hacer while para aceptar clientes
+        // TODO: aceptar clientes
     }
 
     /**
      * Atiende a un cliente.
      */
     private void atender(Socket conexion) {
-        // TODO: try catch, reenviar, cerrar y log
+        // TODO: atender cliente
     }
 }

@@ -4,39 +4,26 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.text.Font?>
 
-<BorderPane xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="securevault.cliente.auditor.ControladorAuditor"
-            styleClass="pantalla" stylesheets="@PantallaAuditor.css"
-            prefWidth="820" prefHeight="480">
-    <top>
-        <HBox styleClass="barra" alignment="CENTER_LEFT" spacing="8">
-            <Label text="Bitácora de seguridad" styleClass="titulo"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button text="Consultar" onAction="#consultarBitacora"/>
-            <Button text="Auditar integridad" onAction="#auditarIntegridad" styleClass="principal"/>
-        </HBox>
-    </top>
-    <center>
-        <TableView fx:id="tabla">
-            <columnResizePolicy>
-                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-            </columnResizePolicy>
-            <placeholder>
-                <Label text="Sin registros" styleClass="vacio"/>
-            </placeholder>
-            <columns>
-                <TableColumn fx:id="columnaFecha" text="Fecha" prefWidth="150"/>
-                <TableColumn fx:id="columnaUsuario" text="Usuario" prefWidth="120"/>
-                <TableColumn fx:id="columnaAccion" text="Acción" prefWidth="380"/>
-                <TableColumn fx:id="columnaResultado" text="Resultado" prefWidth="130"/>
-            </columns>
-        </TableView>
-    </center>
-    <bottom>
-        <Label fx:id="estado" styleClass="estado"/>
-    </bottom>
-</BorderPane>
+<AnchorPane id="AnchorPane" prefHeight="450.0" prefWidth="700.0" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="securevault.cliente.auditor.ControladorAuditor">
+   <children>
+      <Label layoutX="20.0" layoutY="22.0" text="Bitácora de seguridad" textFill="#323232" AnchorPane.leftAnchor="20.0" AnchorPane.topAnchor="22.0">
+         <font>
+            <Font name="System Bold" size="18.0" />
+         </font>
+      </Label>
+      <Button layoutX="430.0" layoutY="22.0" mnemonicParsing="false" onAction="#consultarBitacora" text="Consultar" AnchorPane.rightAnchor="180.0" AnchorPane.topAnchor="22.0" />
+      <Button layoutX="550.0" layoutY="22.0" mnemonicParsing="false" onAction="#auditarIntegridad" text="Auditar integridad" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="22.0" />
+      <TableView fx:id="tabla" layoutX="20.0" layoutY="65.0" prefHeight="330.0" prefWidth="660.0" AnchorPane.bottomAnchor="55.0" AnchorPane.leftAnchor="20.0" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="65.0">
+        <columns>
+          <TableColumn fx:id="columnaFecha" prefWidth="140.0" text="Fecha" />
+          <TableColumn fx:id="columnaUsuario" prefWidth="120.0" text="Usuario" />
+            <TableColumn fx:id="columnaAccion" prefWidth="270.0" text="Acción" />
+            <TableColumn fx:id="columnaResultado" prefWidth="128.0" text="Resultado" />
+        </columns>
+      </TableView>
+      <Label fx:id="estado" layoutX="20.0" layoutY="410.0" textFill="#323232" AnchorPane.bottomAnchor="22.0" AnchorPane.leftAnchor="20.0" />
+   </children>
+</AnchorPane>

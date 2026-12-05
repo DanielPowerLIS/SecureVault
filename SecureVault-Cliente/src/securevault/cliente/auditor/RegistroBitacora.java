@@ -28,37 +28,22 @@ public final class RegistroBitacora {
         this.estado = EstadoIntegridad.SIN_AUDITAR;
     }
 
-    /**
-     * Devuelve cuándo pasó la acción.
-     */
     public String getFecha() {
         return fecha;
     }
 
-    /**
-     * Devuelve quién hizo la acción.
-     */
     public String getUsuario() {
         return usuario;
     }
 
-    /**
-     * Devuelve qué acción se hizo.
-     */
     public String getAccion() {
         return accion;
     }
 
-    /**
-     * Devuelve el resultado de la auditoría.
-     */
     public EstadoIntegridad getEstado() {
         return estado;
     }
 
-    /**
-     * Cambia el resultado de la auditoría.
-     */
     public void setEstado(EstadoIntegridad estado) {
         this.estado = Objects.requireNonNull(estado, MENSAJE_ESTADO_NULO);
     }

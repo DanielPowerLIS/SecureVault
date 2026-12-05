@@ -13,6 +13,15 @@ public enum CodigoError {
     /** El servidor no atiende el tipo de mensaje recibido. */
     TIPO_NO_SOPORTADO,
 
+    /** Las credenciales o el código MFA no son válidos. */
+    AUTENTICACION_INVALIDA,
+
+    /** El token falta, no es válido, venció o fue revocado. */
+    TOKEN_INVALIDO,
+
+    /** El token es válido, pero el rol no permite la operación. */
+    PERMISO_DENEGADO,
+
     /** Falla inesperada del servidor al atender la petición. */
     ERROR_INTERNO
 }

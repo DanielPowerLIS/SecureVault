@@ -47,7 +47,7 @@ public final class ServicioTokenHmac {
         this.tokensRevocados = Objects.requireNonNull(tokensRevocados);
     }
 
-    public String emitir(
+    public TokenEmitido emitir(
             UsuarioAutenticado usuario,
             long ahoraEpochMs)
             throws GeneralSecurityException {
@@ -91,10 +91,11 @@ public final class ServicioTokenHmac {
                 Arrays.fill(cargaFirmada, (byte) 0);
             }
 
-            return carga + "."
+            String token = carga + "."
                     + Base64.getUrlEncoder()
                             .withoutPadding()
                             .encodeToString(firma);
+            return new TokenEmitido(token, expiraEnMs);
         } finally {
             Arrays.fill(contenidoBytes, (byte) 0);
             if (firma != null) {

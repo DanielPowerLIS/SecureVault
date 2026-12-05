@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.net.ssl.SSLSocket;
 import securevault.comun.protocolo.CanalMensajes;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.ExcepcionProtocolo;
@@ -46,6 +47,9 @@ final class AtencionConexion implements Runnable {
     @Override
     public void run() {
         try (Socket socket = conexion) {
+            if (socket instanceof SSLSocket) {
+                ((SSLSocket) socket).startHandshake();
+            }
             atenderMensajes(new CanalMensajes(socket.getInputStream(), socket.getOutputStream()));
         } catch (IOException excepcion) {
             REGISTRO.log(Level.WARNING, MENSAJE_CONEXION_FALLIDA, excepcion);

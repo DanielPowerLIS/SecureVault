@@ -14,7 +14,7 @@ import javafx.scene.control.TableView;
  *
  * @author Gabriel Hernández Martínez
  */
-public final class ControladorAuditor {
+public final class AuditorControlador {
 
     private static final String MENSAJE_REGISTROS_NULOS = "La lista de registros es obligatoria";
     private static final String MENSAJE_ESTADO_NULO = "El mensaje de estado es obligatorio";

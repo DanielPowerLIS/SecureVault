@@ -1,13 +1,10 @@
 package securevault.server;
 
 import java.io.IOException;
-import java.security.GeneralSecurityException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.net.ssl.SSLContext;
-import securevault.comun.seguridad.ConfiguracionTls;
 import securevault.server.datos.ConexionBD;
 import securevault.server.datos.TokenRevocadoRepository;
 import securevault.server.datos.UsuarioRepository;
@@ -22,17 +19,6 @@ public class SecureVaultServidor {
             Logger.getLogger(SecureVaultServidor.class.getName());
 
     public static void main(String[] args) {
-        final SSLContext contextoTls;
-        try {
-            contextoTls = ConfiguracionTls.crearContextoServidor();
-        } catch (IOException | GeneralSecurityException excepcion) {
-            REGISTRO.log(
-                    Level.SEVERE,
-                    "No se pudo preparar TLS para el servidor central.",
-                    excepcion);
-            return;
-        }
-
         final ConexionBD conexionBD;
 
         try {
@@ -76,7 +62,7 @@ public class SecureVaultServidor {
          */
 
         ServidorCentral servidor =
-                new ServidorCentral(PUERTO, despachador, contextoTls);
+                new ServidorCentral(PUERTO, despachador);
 
         try {
             servidor.iniciar();

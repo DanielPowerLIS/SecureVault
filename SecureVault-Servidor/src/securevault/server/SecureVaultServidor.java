@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import securevault.comun.cifrado.FirmadorHmac;
 import securevault.server.datos.ConexionBD;
 import securevault.server.datos.TokenRevocadoRepository;
 import securevault.server.datos.UsuarioRepository;
@@ -62,7 +63,7 @@ public class SecureVaultServidor {
          */
 
         ServidorCentral servidor =
-                new ServidorCentral(PUERTO, despachador);
+                new ServidorCentral(PUERTO, despachador, FirmadorHmac.desdeVariablesEntorno());
 
         try {
             servidor.iniciar();

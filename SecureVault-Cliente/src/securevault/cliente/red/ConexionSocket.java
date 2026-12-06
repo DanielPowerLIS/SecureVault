@@ -1,10 +1,8 @@
 package securevault.cliente.red;
 
 import java.io.IOException;
+import java.net.Socket;
 import java.util.Objects;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
 import securevault.comun.protocolo.CanalMensajes;
 import securevault.comun.protocolo.Mensaje;
 
@@ -20,37 +18,23 @@ public final class ConexionSocket implements ConexionServidor {
 
     private final String host;
     private final int puerto;
-    private final SSLContext contextoTls;
 
     /**
      * Crea la conexión con la dirección del proxy.
      *
      * @param host nombre o IP del proxy
      * @param puerto puerto TCP del proxy
-     * @param contextoTls contexto con el almacén de confianza del proxy
      */
-    public ConexionSocket(String host, int puerto, SSLContext contextoTls) {
+    public ConexionSocket(String host, int puerto) {
         this.host = Objects.requireNonNull(host, MENSAJE_HOST_NULO);
         this.puerto = puerto;
-        this.contextoTls = Objects.requireNonNull(
-                contextoTls, "El contexto TLS es obligatorio");
     }
 
     @Override
     public Mensaje enviar(Mensaje peticion) throws IOException {
         Objects.requireNonNull(peticion, MENSAJE_PETICION_NULA);
         Mensaje respuesta;
-        try (SSLSocket socket =
-                (SSLSocket) contextoTls.getSocketFactory()
-                        .createSocket(host, puerto)) {
-            socket.setEnabledProtocols(new String[]{"TLSv1.2"});
-
-            SSLParameters parametros = socket.getSSLParameters();
-            parametros.setEndpointIdentificationAlgorithm("HTTPS");
-            socket.setSSLParameters(parametros);
-
-            socket.startHandshake();
-
+        try (Socket socket = new Socket(host, puerto)) {
             CanalMensajes canal = new CanalMensajes(socket.getInputStream(), socket.getOutputStream());
             canal.enviar(peticion);
             respuesta = canal.recibir();

@@ -5,6 +5,7 @@
 package securevault.proxy;
 
 import java.io.IOException;
+import securevault.comun.cifrado.FirmadorHmac;
 import securevault.proxy.red.DireccionServidor;
 import securevault.proxy.red.ServidorProxy;
 
@@ -24,7 +25,7 @@ public class SecureVaultProxy {
     public static void main(String[] args) throws IOException {
         // TODO: leer la dirección del servidor de la configuración
         DireccionServidor servidor = new DireccionServidor(HOST_SERVIDOR, PUERTO_SERVIDOR);
-        new ServidorProxy(PUERTO, servidor).iniciar();
+        new ServidorProxy(PUERTO, servidor, FirmadorHmac.desdeVariablesEntorno()).iniciar();
     }
 
 }

@@ -18,6 +18,7 @@ public final class CifradorHibrido {
 
     public static final byte TIPO_LOGIN = 1;
     public static final byte TIPO_MFA = 2;
+    public static final byte TIPO_CANAL = 3;
 
     private static final byte VERSION = 1;
     private static final int TAMANO_CABECERA_FIJA = 4;
@@ -201,7 +202,7 @@ public final class CifradorHibrido {
     }
 
     private static void validarTipo(byte tipo) throws ExcepcionCifrado {
-        if (tipo != TIPO_LOGIN && tipo != TIPO_MFA) {
+        if (tipo != TIPO_LOGIN && tipo != TIPO_MFA && tipo != TIPO_CANAL) {
             throw new ExcepcionCifrado(MENSAJE_SOBRE_INVALIDO);
         }
     }

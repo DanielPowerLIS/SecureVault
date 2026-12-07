@@ -1,6 +1,7 @@
 package securevault.server;
 
 import java.io.IOException;
+import java.security.PrivateKey;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collections;
@@ -13,6 +14,7 @@ import securevault.server.datos.TokenRevocadoRepository;
 import securevault.server.datos.UsuarioRepository;
 import securevault.server.red.ManejadorCierreSesion;
 import securevault.server.red.DespachadorMensajes;
+import securevault.server.red.LlavesServidor;
 import securevault.server.red.ManejadorInicioSesion;
 import securevault.server.red.ManejadorConsultarBitacora;
 import securevault.server.red.ManejadorEjecutarAuditoria;
@@ -74,6 +76,7 @@ public class SecureVaultServidor {
         final ServicioAutenticacion autenticacion;
         final ServicioMfaCorreo mfaCorreo;
         final DescifradorAutenticacion descifrador;
+        final PrivateKey llavePrivada;
 
         try (ConfiguracionAutenticacion configuracion =
                 ConfiguracionAutenticacion.cargarDesdeArchivo()) {
@@ -82,8 +85,8 @@ public class SecureVaultServidor {
             byte[] llaveMfa = configuracion.getLlaveHmacMfa();
 
             try {
-                descifrador = new DescifradorAutenticacion(
-                        configuracion.getLlavePrivadaServidor());
+                llavePrivada = configuracion.getLlavePrivadaServidor();
+                descifrador = new DescifradorAutenticacion(llavePrivada);
                 tokens = new ServicioTokenHmac(
                         llaveToken,
                         configuracion.getDuracionTokenMs(),
@@ -132,7 +135,8 @@ public class SecureVaultServidor {
                         Collections.singleton("AUDITOR")));
 
         ServidorCentral servidor =
-                new ServidorCentral(PUERTO, despachador, FirmadorHmac.desdeVariablesEntorno());
+                new ServidorCentral(PUERTO, despachador,
+                        new LlavesServidor(FirmadorHmac.desdeVariablesEntorno(), llavePrivada));
 
         try {
             servidor.iniciar();

@@ -10,3 +10,5 @@
 Thumbs.db
 
 /db.properties
+# Llaves privadas
+*-privada.der

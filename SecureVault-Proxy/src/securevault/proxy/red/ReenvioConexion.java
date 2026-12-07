@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import securevault.comun.cifrado.FirmadorHmac;
 import securevault.comun.protocolo.CanalMensajes;
 
@@ -13,9 +15,12 @@ import securevault.comun.protocolo.CanalMensajes;
  */
 final class ReenvioConexion implements Runnable {
 
+    private static final Logger REGISTRO = Logger.getLogger(ReenvioConexion.class.getName());
+    private static final int TIEMPO_ESPERA_MS = 10_000;
     private static final String MENSAJE_CLIENTE_NULO = "La conexión del cliente es obligatoria";
     private static final String MENSAJE_SERVIDOR_NULO = "La dirección del servidor es obligatoria";
     private static final String MENSAJE_FIRMADOR_NULO = "El firmador HMAC es obligatorio";
+    private static final String MENSAJE_REENVIO_FALLIDO = "No se pudo reenviar una petición al servidor central";
 
     private final Socket cliente;
     private final DireccionServidor servidor;
@@ -37,15 +42,19 @@ final class ReenvioConexion implements Runnable {
     public void run() {
         try (Socket conexionCliente = cliente;
                 Socket central = new Socket(servidor.getHost(), servidor.getPuerto())) {
-            CanalMensajes canalCliente = new CanalMensajes(conexionCliente.getInputStream(), conexionCliente.getOutputStream());
-            CanalMensajes canalCentral = new CanalMensajes(central.getInputStream(), central.getOutputStream());
+            conexionCliente.setSoTimeout(TIEMPO_ESPERA_MS);
+            central.setSoTimeout(TIEMPO_ESPERA_MS);
+            CanalMensajes canalCliente = new CanalMensajes(
+                    conexionCliente.getInputStream(), conexionCliente.getOutputStream());
+            CanalMensajes canalCentral = new CanalMensajes(
+                    central.getInputStream(), central.getOutputStream());
             byte[] peticion = canalCliente.recibirTrama();
             canalCentral.enviarTrama(firmador.getAccessKeyId());
             canalCentral.enviarTrama(firmador.firmar(peticion));
             canalCentral.enviarTrama(peticion);
             canalCliente.enviarTrama(canalCentral.recibirTrama());
         } catch (IOException | GeneralSecurityException excepcion) {
-            // TODO: registrar falla
+            REGISTRO.log(Level.WARNING, MENSAJE_REENVIO_FALLIDO, excepcion);
         }
     }
 }

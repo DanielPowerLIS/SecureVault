@@ -40,10 +40,10 @@ public class SecureVaultCliente extends Application {
                         "La dirección del proxy no es válida.");
             }
 
-            ConexionServidor conexion =
-                    new ConexionSocket(hostProxy, puertoProxy);
             PublicKey llavePublicaServidor =
                     CargadorLlavePublicaServidor.cargar();
+            ConexionServidor conexion = new ConexionSocket(
+                    hostProxy, puertoProxy, llavePublicaServidor);
 
             controlador.configurar(conexion, llavePublicaServidor);
             controlador.mostrarEstado("Listo para iniciar sesión.");

@@ -16,6 +16,8 @@ import securevault.proxy.red.ServidorProxy;
 public class SecureVaultProxy {
 
     public static final int PUERTO = 5000;
+    public static final String PROPIEDAD_HOST_SERVIDOR = "securevault.servidor.host";
+    public static final String PROPIEDAD_PUERTO_SERVIDOR = "securevault.servidor.port";
     public static final String HOST_SERVIDOR = "localhost";
     public static final int PUERTO_SERVIDOR = 5050;
 
@@ -23,8 +25,9 @@ public class SecureVaultProxy {
      * @param args the command line arguments
      */
     public static void main(String[] args) throws IOException {
-        // TODO: leer la dirección del servidor de la configuración
-        DireccionServidor servidor = new DireccionServidor(HOST_SERVIDOR, PUERTO_SERVIDOR);
+        String host = System.getProperty(PROPIEDAD_HOST_SERVIDOR, HOST_SERVIDOR);
+        int puerto = Integer.getInteger(PROPIEDAD_PUERTO_SERVIDOR, PUERTO_SERVIDOR);
+        DireccionServidor servidor = new DireccionServidor(host, puerto);
         new ServidorProxy(PUERTO, servidor, FirmadorHmac.desdeVariablesEntorno()).iniciar();
     }
 

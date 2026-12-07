@@ -3,7 +3,6 @@ package securevault.server.seguridad;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -148,13 +147,13 @@ public final class ServicioMfaCorreo {
             }
 
             synchronized (desafio) {
-                if (ahoraEpochMs >= desafio.expiraEnMs
-                        || desafio.intentos >= INTENTOS_MAXIMOS) {
+                if (ahoraEpochMs >= desafio.getExpiraEnMs()
+                        || desafio.getIntentos() >= INTENTOS_MAXIMOS) {
                     quitarDesafio(desafioMfaId, desafio);
                     return Optional.empty();
                 }
 
-                desafio.intentos++;
+                desafio.incrementarIntentos();
                 byte[] hmacRecibido = null;
                 try {
                     boolean formatoValido = esCodigoValido(codigo);
@@ -163,15 +162,14 @@ public final class ServicioMfaCorreo {
                     }
 
                     boolean coincide = hmacRecibido != null
-                            && MessageDigest.isEqual(
-                                    desafio.codigoHmac, hmacRecibido);
+                            && desafio.coincideCodigo(hmacRecibido);
                     if (coincide) {
-                        UsuarioAutenticado usuario = desafio.usuario;
+                        UsuarioAutenticado usuario = desafio.getUsuario();
                         quitarDesafio(desafioMfaId, desafio);
                         return Optional.of(usuario);
                     }
 
-                    if (desafio.intentos >= INTENTOS_MAXIMOS) {
+                    if (desafio.getIntentos() >= INTENTOS_MAXIMOS) {
                         quitarDesafio(desafioMfaId, desafio);
                     }
                     return Optional.empty();
@@ -283,7 +281,7 @@ public final class ServicioMfaCorreo {
                 : desafios.entrySet()) {
             DesafioPendiente desafio = entrada.getValue();
             synchronized (desafio) {
-                if (ahoraEpochMs >= desafio.expiraEnMs) {
+                if (ahoraEpochMs >= desafio.getExpiraEnMs()) {
                     quitarDesafio(entrada.getKey(), desafio);
                 }
             }
@@ -302,24 +300,4 @@ public final class ServicioMfaCorreo {
         }
     }
 
-    private static final class DesafioPendiente {
-
-        private final UsuarioAutenticado usuario;
-        private final byte[] codigoHmac;
-        private final long expiraEnMs;
-        private int intentos;
-
-        private DesafioPendiente(
-                UsuarioAutenticado usuario,
-                byte[] codigoHmac,
-                long expiraEnMs) {
-            this.usuario = usuario;
-            this.codigoHmac = codigoHmac.clone();
-            this.expiraEnMs = expiraEnMs;
-        }
-
-        private void limpiar() {
-            ServicioMfaCorreo.limpiar(codigoHmac);
-        }
-    }
 }

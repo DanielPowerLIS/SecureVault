@@ -22,6 +22,7 @@ import securevault.server.red.ManejadorProtegido;
 import securevault.server.red.ManejadorVerificarCodigoMfa;
 import securevault.server.red.ServidorCentral;
 import securevault.server.seguridad.ConfiguracionAutenticacion;
+import securevault.server.seguridad.ControlAcceso;
 import securevault.server.seguridad.DescifradorAutenticacion;
 import securevault.server.seguridad.ServicioAutenticacion;
 import securevault.server.seguridad.ServicioBitacora;
@@ -109,6 +110,7 @@ public class SecureVaultServidor {
             return;
         }
 
+        ControlAcceso control = new ControlAcceso(tokens, bitacora);
         DespachadorMensajes despachador = new DespachadorMensajes();
         despachador.registrar(
                 TipoMensaje.INICIAR_SESION,
@@ -124,13 +126,13 @@ public class SecureVaultServidor {
         despachador.registrar(
                 TipoMensaje.CONSULTAR_BITACORA,
                 new ManejadorProtegido(
-                        tokens,
+                        control,
                         new ManejadorConsultarBitacora(bitacoraRepositorio),
                         Collections.singleton("AUDITOR")));
         despachador.registrar(
                 TipoMensaje.EJECUTAR_AUDITORIA,
                 new ManejadorProtegido(
-                        tokens,
+                        control,
                         new ManejadorEjecutarAuditoria(bitacora),
                         Collections.singleton("AUDITOR")));
 

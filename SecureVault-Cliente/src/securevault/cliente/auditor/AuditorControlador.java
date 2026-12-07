@@ -1,6 +1,7 @@
 package securevault.cliente.auditor;
 
 import java.io.IOException;
+import java.security.PublicKey;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -14,10 +15,15 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.stage.Stage;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.controlador.LoginControlador;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
@@ -50,10 +56,16 @@ public final class AuditorControlador {
     private Label estado;
 
     private ConexionServidor conexion;
+    private PublicKey llavePublicaServidor;
     private String token;
 
-    public void configurar(ConexionServidor conexion, String token) {
+    public void configurar(
+            ConexionServidor conexion,
+            PublicKey llavePublicaServidor,
+            String token) {
         this.conexion = Objects.requireNonNull(conexion);
+        this.llavePublicaServidor =
+                Objects.requireNonNull(llavePublicaServidor);
         this.token = Objects.requireNonNull(token);
     }
 
@@ -179,6 +191,48 @@ public final class AuditorControlador {
         } catch (IOException | RuntimeException excepcion) {
             mostrarEstado("No se pudo procesar el resultado de auditoría.");
         }
+    }
+
+    /** Revoca el token en el servidor y regresa a la pantalla de inicio de sesión. */
+    @FXML
+    private void cerrarSesion() {
+        String mensaje = "Sesión cerrada.";
+        if (dependenciasConfiguradas()) {
+            try {
+                Mensaje respuesta = conexion.enviar(crearPeticion(
+                        TipoMensaje.CERRAR_SESION));
+                if (!esRespuestaExitosa(respuesta)) {
+                    mensaje = "La sesión se cerró en este equipo, "
+                            + "pero el servidor no confirmó la revocación.";
+                }
+            } catch (IOException excepcion) {
+                mensaje = "La sesión se cerró en este equipo, "
+                        + "pero no se pudo avisar al servidor.";
+            }
+        }
+
+        token = null;
+        tabla.getItems().clear();
+        try {
+            mostrarPantallaLogin(mensaje);
+        } catch (IOException excepcion) {
+            mostrarEstado("No se pudo abrir el inicio de sesión.");
+        }
+    }
+
+    private void mostrarPantallaLogin(String mensaje) throws IOException {
+        FXMLLoader cargador = new FXMLLoader(
+                AuditorControlador.class.getResource(
+                        "/securevault/cliente/vista/fxml/PantallaLogin.fxml"));
+        Parent vista = cargador.load();
+
+        LoginControlador controlador = cargador.getController();
+        controlador.configurar(conexion, llavePublicaServidor);
+        controlador.mostrarEstado(mensaje);
+
+        Stage ventana = (Stage) tabla.getScene().getWindow();
+        ventana.setTitle("SecureVault - Inicio de sesión");
+        ventana.setScene(new Scene(vista));
     }
 
     private boolean dependenciasConfiguradas() {

@@ -18,10 +18,11 @@
       <Button layoutX="550.0" layoutY="22.0" mnemonicParsing="false" onAction="#auditarIntegridad" text="Auditar integridad" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="22.0" />
       <TableView fx:id="tabla" layoutX="20.0" layoutY="65.0" prefHeight="330.0" prefWidth="660.0" AnchorPane.bottomAnchor="55.0" AnchorPane.leftAnchor="20.0" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="65.0">
         <columns>
-          <TableColumn fx:id="columnaFecha" prefWidth="140.0" text="Fecha" />
-          <TableColumn fx:id="columnaUsuario" prefWidth="120.0" text="Usuario" />
-            <TableColumn fx:id="columnaAccion" prefWidth="270.0" text="Acción" />
-            <TableColumn fx:id="columnaResultado" prefWidth="128.0" text="Resultado" />
+          <TableColumn fx:id="columnaFecha" prefWidth="125.0" text="Fecha" />
+          <TableColumn fx:id="columnaUsuario" prefWidth="85.0" text="Usuario" />
+          <TableColumn fx:id="columnaAccion" prefWidth="145.0" text="Acción" />
+          <TableColumn fx:id="columnaResultado" prefWidth="120.0" text="Integridad" />
+          <TableColumn fx:id="columnaDetalle" prefWidth="185.0" text="Detalle" />
         </columns>
       </TableView>
       <Label fx:id="estado" layoutX="20.0" layoutY="410.0" textFill="#323232" AnchorPane.bottomAnchor="22.0" AnchorPane.leftAnchor="20.0" />

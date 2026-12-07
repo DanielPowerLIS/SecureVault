@@ -2,30 +2,38 @@ package securevault.cliente.auditor;
 
 import java.util.Objects;
 
-/**
- *
- * @author Gabriel Hernández Martínez
- */
+/** Representa un evento consultado y su estado de integridad. */
 public final class RegistroBitacora {
 
-    private static final String MENSAJE_FECHA_NULA = "La fecha del registro es obligatoria";
-    private static final String MENSAJE_USUARIO_NULO = "El usuario del registro es obligatorio";
-    private static final String MENSAJE_ACCION_NULA = "La acción del registro es obligatoria";
-    private static final String MENSAJE_ESTADO_NULO = "El estado de integridad es obligatorio";
-
+    private final long eventoId;
     private final String fecha;
     private final String usuario;
     private final String accion;
-    private EstadoIntegridad estado;
+    private final String resultadoEvento;
+    private final String detalleEvento;
 
-    /**
-     * Guarda la fecha, el usuario y la acción del registro.
-     */
-    public RegistroBitacora(String fecha, String usuario, String accion) {
-        this.fecha = Objects.requireNonNull(fecha, MENSAJE_FECHA_NULA);
-        this.usuario = Objects.requireNonNull(usuario, MENSAJE_USUARIO_NULO);
-        this.accion = Objects.requireNonNull(accion, MENSAJE_ACCION_NULA);
+    private EstadoIntegridad estado;
+    private String detalleAuditoria;
+
+    public RegistroBitacora(
+            long eventoId,
+            String fecha,
+            String usuario,
+            String accion,
+            String resultadoEvento,
+            String detalleEvento) {
+        this.eventoId = eventoId;
+        this.fecha = Objects.requireNonNull(fecha);
+        this.usuario = Objects.requireNonNull(usuario);
+        this.accion = Objects.requireNonNull(accion);
+        this.resultadoEvento = Objects.requireNonNull(resultadoEvento);
+        this.detalleEvento = Objects.requireNonNull(detalleEvento);
         this.estado = EstadoIntegridad.SIN_AUDITAR;
+        this.detalleAuditoria = "";
+    }
+
+    public long getEventoId() {
+        return eventoId;
     }
 
     public String getFecha() {
@@ -44,7 +52,24 @@ public final class RegistroBitacora {
         return estado;
     }
 
-    public void setEstado(EstadoIntegridad estado) {
-        this.estado = Objects.requireNonNull(estado, MENSAJE_ESTADO_NULO);
+    public String getDetalleMostrado() {
+        String detalle = resultadoEvento.isEmpty()
+                ? detalleEvento
+                : resultadoEvento + " — " + detalleEvento;
+
+        if (detalleAuditoria.isEmpty()) {
+            return detalle;
+        }
+        if (detalle.isEmpty()) {
+            return detalleAuditoria;
+        }
+        return detalle + " | Auditoría: " + detalleAuditoria;
+    }
+
+    public void aplicarResultadoAuditoria(
+            EstadoIntegridad estado,
+            String detalleAuditoria) {
+        this.estado = Objects.requireNonNull(estado);
+        this.detalleAuditoria = Objects.requireNonNull(detalleAuditoria);
     }
 }

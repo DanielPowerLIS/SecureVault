@@ -18,6 +18,12 @@ import securevault.server.datos.TokenRevocadoRepository;
 public final class ServicioTokenHmac {
 
     private static final String ALGORITMO_MAC = "HmacSHA256";
+    private static final String ENCABEZADO_CODIFICADO =
+            Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(
+                            "{\"alg\":\"HS256\",\"typ\":\"JWT\"}"
+                                    .getBytes(StandardCharsets.US_ASCII));
     private static final int TAMANO_MINIMO_LLAVE_BYTES = 32;
     private static final int MAX_TAMANO_TOKEN = 2048;
     private static final Pattern FORMATO_ROL =
@@ -78,20 +84,19 @@ public final class ServicioTokenHmac {
         byte[] contenidoBytes =
                 contenido.getBytes(StandardCharsets.US_ASCII);
         byte[] firma = null;
+        byte[] datosFirmadosBytes = null;
 
         try {
             String carga = Base64.getUrlEncoder()
                     .withoutPadding()
                     .encodeToString(contenidoBytes);
 
-            byte[] cargaFirmada = carga.getBytes(StandardCharsets.US_ASCII);
-            try {
-                firma = calcularFirma(cargaFirmada);
-            } finally {
-                Arrays.fill(cargaFirmada, (byte) 0);
-            }
+            String datosFirmados = ENCABEZADO_CODIFICADO + "." + carga;
+            datosFirmadosBytes =
+                    datosFirmados.getBytes(StandardCharsets.US_ASCII);
+            firma = calcularFirma(datosFirmadosBytes);
 
-            String token = carga + "."
+            String token = datosFirmados + "."
                     + Base64.getUrlEncoder()
                             .withoutPadding()
                             .encodeToString(firma);
@@ -100,6 +105,9 @@ public final class ServicioTokenHmac {
             Arrays.fill(contenidoBytes, (byte) 0);
             if (firma != null) {
                 Arrays.fill(firma, (byte) 0);
+            }
+            if (datosFirmadosBytes != null) {
+                Arrays.fill(datosFirmadosBytes, (byte) 0);
             }
         }
     }
@@ -167,29 +175,37 @@ public final class ServicioTokenHmac {
             return null;
         }
 
-        int separador = token.indexOf('.');
-        if (separador <= 0
-                || separador != token.lastIndexOf('.')
-                || separador == token.length() - 1) {
+        int separadorEncabezado = token.indexOf('.');
+        int separadorFirma = token.lastIndexOf('.');
+        if (separadorEncabezado <= 0
+                || separadorFirma <= separadorEncabezado + 1
+                || separadorFirma == token.length() - 1
+                || separadorFirma
+                        != token.indexOf('.', separadorEncabezado + 1)) {
             return null;
         }
 
-        String carga = token.substring(0, separador);
-        String firmaCodificada = token.substring(separador + 1);
+        String encabezado = token.substring(0, separadorEncabezado);
+        if (!ENCABEZADO_CODIFICADO.equals(encabezado)) {
+            return null;
+        }
+
+        String carga = token.substring(
+                separadorEncabezado + 1, separadorFirma);
+        String firmaCodificada = token.substring(separadorFirma + 1);
+        String datosFirmados = encabezado + "." + carga;
 
         byte[] firmaRecibida = null;
         byte[] firmaEsperada = null;
+        byte[] datosFirmadosBytes = null;
         byte[] contenidoBytes = null;
 
         try {
             firmaRecibida =
                     Base64.getUrlDecoder().decode(firmaCodificada);
-            byte[] cargaFirmada = carga.getBytes(StandardCharsets.US_ASCII);
-            try {
-                firmaEsperada = calcularFirma(cargaFirmada);
-            } finally {
-                Arrays.fill(cargaFirmada, (byte) 0);
-            }
+            datosFirmadosBytes =
+                    datosFirmados.getBytes(StandardCharsets.US_ASCII);
+            firmaEsperada = calcularFirma(datosFirmadosBytes);
 
             if (!MessageDigest.isEqual(firmaRecibida, firmaEsperada)) {
                 return null;
@@ -233,6 +249,9 @@ public final class ServicioTokenHmac {
             }
             if (firmaEsperada != null) {
                 Arrays.fill(firmaEsperada, (byte) 0);
+            }
+            if (datosFirmadosBytes != null) {
+                Arrays.fill(datosFirmadosBytes, (byte) 0);
             }
             if (contenidoBytes != null) {
                 Arrays.fill(contenidoBytes, (byte) 0);

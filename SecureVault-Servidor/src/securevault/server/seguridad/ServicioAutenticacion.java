@@ -5,33 +5,35 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.server.datos.UsuarioAutenticacion;
 import securevault.server.datos.UsuarioRepository;
 
+/** Verifica el primer factor del inicio de sesión: la contraseña. */
 public final class ServicioAutenticacion {
 
     private final UsuarioRepository usuarios;
     private final VerificadorContrasena verificadorContrasena;
-    private final ServicioTotp servicioTotp;
 
     public ServicioAutenticacion(
             UsuarioRepository usuarios,
-            VerificadorContrasena verificadorContrasena,
-            ServicioTotp servicioTotp) {
+            VerificadorContrasena verificadorContrasena) {
         this.usuarios = Objects.requireNonNull(usuarios);
         this.verificadorContrasena =
                 Objects.requireNonNull(verificadorContrasena);
-        this.servicioTotp = Objects.requireNonNull(servicioTotp);
     }
 
-    public Optional<UsuarioAutenticado> autenticar(
+    /**
+     * Verifica la contraseña y devuelve solo la identidad mínima necesaria
+     * para iniciar el segundo factor. Consume y limpia la contraseña recibida.
+     */
+    public Optional<UsuarioAutenticado> verificarContrasena(
             String nombreUsuario,
-            char[] contrasena,
-            String codigoMfa)
-            throws SQLException, GeneralSecurityException, ExcepcionCifrado {
+            char[] contrasena)
+            throws SQLException, GeneralSecurityException {
 
         Objects.requireNonNull(contrasena, "La contraseña es obligatoria");
+        byte[] salt = null;
+        byte[] hash = null;
 
         try {
             if (nombreUsuario == null || nombreUsuario.trim().isEmpty()) {
@@ -40,33 +42,24 @@ public final class ServicioAutenticacion {
 
             Optional<UsuarioAutenticacion> encontrado =
                     usuarios.buscarPorNombreUsuario(nombreUsuario.trim());
-
             if (!encontrado.isPresent()) {
                 return Optional.empty();
             }
 
             UsuarioAutenticacion usuario = encontrado.get();
-
             if (!usuario.isActivo()) {
                 return Optional.empty();
             }
 
-            boolean contrasenaValida = verificadorContrasena.verificar(
+            salt = usuario.getPasswordSalt();
+            hash = usuario.getPasswordHash();
+            boolean valida = verificadorContrasena.verificar(
                     contrasena,
-                    usuario.getPasswordSalt(),
-                    usuario.getPasswordHash(),
+                    salt,
+                    hash,
                     usuario.getPasswordIteraciones());
 
-            if (!contrasenaValida) {
-                return Optional.empty();
-            }
-
-            boolean mfaValido = servicioTotp.validar(
-                    codigoMfa,
-                    usuario.getSecretoTotpCifrado(),
-                    System.currentTimeMillis());
-
-            if (!mfaValido) {
+            if (!valida) {
                 return Optional.empty();
             }
 
@@ -76,6 +69,14 @@ public final class ServicioAutenticacion {
                     usuario.getRolCodigo()));
         } finally {
             Arrays.fill(contrasena, '\0');
+            limpiar(salt);
+            limpiar(hash);
+        }
+    }
+
+    private static void limpiar(byte[] datos) {
+        if (datos != null) {
+            Arrays.fill(datos, (byte) 0);
         }
     }
 }

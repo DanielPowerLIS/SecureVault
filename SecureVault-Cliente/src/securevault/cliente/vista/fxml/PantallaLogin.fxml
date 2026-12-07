@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<VBox alignment="CENTER" spacing="14.0"
+      prefHeight="390.0" prefWidth="440.0"
+      xmlns="http://javafx.com/javafx/8.0.171"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="securevault.cliente.vista.controlador.LoginControlador">
+    <padding>
+        <Insets top="28.0" right="36.0" bottom="28.0" left="36.0" />
+    </padding>
+    <children>
+        <Label text="SecureVault">
+            <font>
+                <Font name="System Bold" size="24.0" />
+            </font>
+        </Label>
+        <Label text="Inicia sesión con tu cuenta" />
+        <TextField fx:id="campoUsuario"
+                   promptText="Nombre de usuario"
+                   maxWidth="300.0" />
+        <PasswordField fx:id="campoContrasena"
+                       promptText="Contraseña"
+                       maxWidth="300.0" />
+        <Button text="Continuar"
+                onAction="#iniciarSesion"
+                defaultButton="true"
+                prefWidth="180.0" />
+        <Label fx:id="estado"
+               text=""
+               wrapText="true"
+               maxWidth="330.0" />
+    </children>
+</VBox>

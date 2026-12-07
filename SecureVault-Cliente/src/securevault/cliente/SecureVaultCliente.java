@@ -1,12 +1,17 @@
 package securevault.cliente;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.security.PublicKey;
 import javafx.application.Application;
-import javafx.event.ActionEvent;
-import javafx.event.EventHandler;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.red.ConexionSocket;
+import securevault.cliente.seguridad.CargadorLlavePublicaServidor;
+import securevault.cliente.vista.controlador.LoginControlador;
 
 /**
  *
@@ -15,24 +20,42 @@ import javafx.stage.Stage;
 public class SecureVaultCliente extends Application {
     
     @Override
-    public void start(Stage primaryStage) {
-        Button btn = new Button();
-        btn.setText("Say 'Hello World'");
-        btn.setOnAction(new EventHandler<ActionEvent>() {
-            
-            @Override
-            public void handle(ActionEvent event) {
-                System.out.println("Hello World!");
+    public void start(Stage primaryStage) throws IOException {
+        FXMLLoader cargador = new FXMLLoader(
+                SecureVaultCliente.class.getResource(
+                        "/securevault/cliente/vista/fxml/PantallaLogin.fxml"));
+        Parent vista = cargador.load();
+
+        LoginControlador controlador = cargador.getController();
+        try {
+            String hostProxy = System.getProperty(
+                    "securevault.proxy.host", "localhost").trim();
+            int puertoProxy = Integer.parseInt(System.getProperty(
+                    "securevault.proxy.port", "5000"));
+
+            if (hostProxy.isEmpty()
+                    || puertoProxy < 1
+                    || puertoProxy > 65535) {
+                throw new IllegalArgumentException(
+                        "La dirección del proxy no es válida.");
             }
-        });
-        
-        StackPane root = new StackPane();
-        root.getChildren().add(btn);
-        
-        Scene scene = new Scene(root, 300, 250);
-        
-        primaryStage.setTitle("Hello World!");
-        primaryStage.setScene(scene);
+
+            ConexionServidor conexion =
+                    new ConexionSocket(hostProxy, puertoProxy);
+            PublicKey llavePublicaServidor =
+                    CargadorLlavePublicaServidor.cargar();
+
+            controlador.configurar(conexion, llavePublicaServidor);
+            controlador.mostrarEstado("Listo para iniciar sesión.");
+        } catch (IOException
+                | GeneralSecurityException
+                | IllegalArgumentException excepcion) {
+            controlador.mostrarEstado(
+                    "No se pudo preparar la conexión segura del cliente.");
+        }
+
+        primaryStage.setTitle("SecureVault - Inicio de sesión");
+        primaryStage.setScene(new Scene(vista));
         primaryStage.show();
     }
 

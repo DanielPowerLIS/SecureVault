@@ -16,7 +16,7 @@ public class UsuarioRepository {
             "SELECT u.usuario_id, u.nombre_usuario, u.nombres, "
             + "r.codigo AS rol_codigo, "
             + "u.password_salt, u.password_hash, "
-            + "u.password_iteraciones, u.secreto_totp_cifrado, u.activo "
+            + "u.password_iteraciones, u.activo "
             + "FROM usuarios u "
             + "JOIN roles r ON r.rol_id = u.rol_id "
             + "WHERE u.nombre_usuario = ?";
@@ -50,10 +50,43 @@ public class UsuarioRepository {
                                 resultado.getBytes("password_salt"),
                                 resultado.getBytes("password_hash"),
                                 resultado.getInt("password_iteraciones"),
-                                resultado.getBytes("secreto_totp_cifrado"),
                                 resultado.getBoolean("activo"));
 
                 return Optional.of(usuario);
+            }
+        }
+    }
+
+    /**
+     * Busca el correo que ya fue verificado para el usuario indicado.
+     * Requiere que el esquema tenga correo_electronico y
+     * correo_verificado_en.
+     */
+    public Optional<String> buscarCorreoVerificadoPorUsuarioId(
+            long usuarioId) throws SQLException {
+
+        if (usuarioId <= 0) {
+            throw new IllegalArgumentException(
+                    "El usuarioId debe ser positivo");
+        }
+
+        String sql = "SELECT correo_electronico FROM usuarios "
+                + "WHERE usuario_id = ? AND correo_verificado_en IS NOT NULL";
+
+        try (Connection conexion = conexionBD.abrir();
+             PreparedStatement consulta = conexion.prepareStatement(sql)) {
+
+            consulta.setLong(1, usuarioId);
+
+            try (ResultSet resultado = consulta.executeQuery()) {
+                if (!resultado.next()) {
+                    return Optional.empty();
+                }
+                String correo = resultado.getString("correo_electronico");
+                if (correo == null || correo.trim().isEmpty()) {
+                    return Optional.empty();
+                }
+                return Optional.of(correo.trim());
             }
         }
     }

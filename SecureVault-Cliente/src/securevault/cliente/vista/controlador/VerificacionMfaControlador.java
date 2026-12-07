@@ -1,0 +1,160 @@
+package securevault.cliente.vista.controlador;
+
+import java.io.IOException;
+import java.security.PublicKey;
+import java.util.Arrays;
+import java.util.Objects;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+import securevault.cliente.auditor.AuditorControlador;
+import securevault.cliente.red.ConexionServidor;
+import securevault.comun.cifrado.ExcepcionCifrado;
+import securevault.comun.protocolo.Mensaje;
+import securevault.comun.protocolo.SolicitudVerificacionMfaSegura;
+import securevault.comun.protocolo.TipoMensaje;
+
+/** Controla la captura virtual y el envío del código MFA por correo. */
+public final class VerificacionMfaControlador {
+
+    private static final int DIGITOS_CODIGO = 6;
+
+    @FXML
+    private TextField campoCodigo;
+
+    @FXML
+    private Label estado;
+
+    private final SolicitudVerificacionMfaSegura solicitudMfa =
+            new SolicitudVerificacionMfaSegura();
+
+    private ConexionServidor conexion;
+    private PublicKey llavePublicaServidor;
+    private String desafioId;
+    private long expiraEnMs;
+    private Mensaje respuestaSesion;
+
+    public void configurar(
+            ConexionServidor conexion,
+            PublicKey llavePublicaServidor,
+            String desafioId,
+            long expiraEnMs) {
+        this.conexion = Objects.requireNonNull(conexion);
+        this.llavePublicaServidor =
+                Objects.requireNonNull(llavePublicaServidor);
+        this.desafioId = Objects.requireNonNull(desafioId);
+        this.expiraEnMs = expiraEnMs;
+    }
+
+    @FXML
+    private void agregarDigito(ActionEvent evento) {
+        if (campoCodigo.getText().length() >= DIGITOS_CODIGO) {
+            return;
+        }
+
+        Button boton = (Button) evento.getSource();
+        String texto = boton.getText();
+        if (texto.length() == 1 && texto.charAt(0) >= '0'
+                && texto.charAt(0) <= '9') {
+            campoCodigo.appendText(texto);
+        }
+    }
+
+    @FXML
+    private void borrarUltimo() {
+        String codigo = campoCodigo.getText();
+        if (!codigo.isEmpty()) {
+            campoCodigo.setText(codigo.substring(0, codigo.length() - 1));
+        }
+    }
+
+    @FXML
+    private void limpiarCodigo() {
+        campoCodigo.clear();
+        estado.setText("");
+    }
+
+    @FXML
+    private void verificarCodigo() {
+        if (conexion == null || llavePublicaServidor == null
+                || desafioId == null) {
+            estado.setText(
+                    "La conexión y el desafío todavía no están configurados.");
+            return;
+        }
+        if (System.currentTimeMillis() >= expiraEnMs) {
+            estado.setText(
+                    "El código venció. Inicia sesión de nuevo para solicitar otro.");
+            return;
+        }
+        if (campoCodigo.getText().length() != DIGITOS_CODIGO) {
+            estado.setText("Ingresa los seis dígitos del código.");
+            return;
+        }
+
+        char[] codigo = campoCodigo.getText().toCharArray();
+        try {
+            Mensaje peticion = solicitudMfa.crear(
+                    desafioId,
+                    codigo,
+                    llavePublicaServidor);
+            Mensaje respuesta = conexion.enviar(peticion);
+
+            if (respuesta == null
+                    || respuesta.getTipo() != TipoMensaje.RESPUESTA_EXITOSA
+                    || respuesta.getCampo(Mensaje.CAMPO_TOKEN) == null) {
+                estado.setText(
+                        "No se pudo verificar el código. Inténtalo de nuevo.");
+                return;
+            }
+
+            respuestaSesion = respuesta;
+            estado.setText("Verificación completada. Sesión iniciada.");
+
+            String rolCodigo =
+                    respuesta.getCampo(Mensaje.CAMPO_ROL_CODIGO);
+            if ("AUDITOR".equals(rolCodigo)) {
+                try {
+                    mostrarPantallaAuditor(respuesta);
+                } catch (IOException excepcion) {
+                    estado.setText(
+                            "Sesión iniciada, pero no se pudo abrir la auditoría.");
+                }
+            }
+        } catch (ExcepcionCifrado | IOException excepcion) {
+            estado.setText(
+                    "No se pudo completar la verificación.");
+        } finally {
+            Arrays.fill(codigo, '\0');
+            campoCodigo.clear();
+        }
+    }
+
+    /** Devuelve la respuesta con el token para la navegación autenticada futura. */
+    public Mensaje getRespuestaSesion() {
+        return respuestaSesion;
+    }
+
+    private void mostrarPantallaAuditor(Mensaje respuesta)
+            throws IOException {
+        FXMLLoader cargador = new FXMLLoader(
+                VerificacionMfaControlador.class.getResource(
+                        "/securevault/cliente/auditor/PantallaAuditor.fxml"));
+        Parent vista = cargador.load();
+
+        AuditorControlador controlador = cargador.getController();
+        controlador.configurar(
+                conexion,
+                respuesta.getCampo(Mensaje.CAMPO_TOKEN));
+
+        Stage ventana = (Stage) campoCodigo.getScene().getWindow();
+        ventana.setTitle("SecureVault - Auditoría de seguridad");
+        ventana.setScene(new Scene(vista));
+    }
+}

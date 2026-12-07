@@ -26,5 +26,6 @@
         </columns>
       </TableView>
       <Label fx:id="estado" layoutX="20.0" layoutY="410.0" textFill="#323232" AnchorPane.bottomAnchor="22.0" AnchorPane.leftAnchor="20.0" />
+      <Button layoutX="584.0" layoutY="407.0" mnemonicParsing="false" onAction="#cerrarSesion" text="Cerrar sesión" AnchorPane.bottomAnchor="18.0" AnchorPane.rightAnchor="20.0" />
    </children>
 </AnchorPane>

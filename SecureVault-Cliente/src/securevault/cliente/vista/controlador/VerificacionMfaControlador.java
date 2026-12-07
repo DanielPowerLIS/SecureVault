@@ -151,6 +151,7 @@ public final class VerificacionMfaControlador {
         AuditorControlador controlador = cargador.getController();
         controlador.configurar(
                 conexion,
+                llavePublicaServidor,
                 respuesta.getCampo(Mensaje.CAMPO_TOKEN));
 
         Stage ventana = (Stage) campoCodigo.getScene().getWindow();

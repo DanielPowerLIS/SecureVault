@@ -62,6 +62,24 @@ public final class CifradorAesGcm {
      * @throws ExcepcionCifrado si AES-GCM no está disponible
      */
     public byte[] cifrar(byte[] llave, byte[] datos) throws ExcepcionCifrado {
+        return cifrar(llave, datos, null);
+    }
+
+    /**
+     * Cifra los datos y autentica datos adicionales que no se cifran.
+     *
+     * @param llave llave AES-256
+     * @param datos datos en claro
+     * @param datosAutenticados datos adicionales autenticados por GCM
+     * @return IV seguido del texto cifrado y la etiqueta
+     * @throws ExcepcionCifrado si AES-GCM no está disponible
+     */
+    public byte[] cifrar(
+            byte[] llave,
+            byte[] datos,
+            byte[] datosAutenticados)
+            throws ExcepcionCifrado {
+
         validarLlave(llave);
         Objects.requireNonNull(datos, MENSAJE_DATOS_NULOS);
         byte[] iv = new byte[TAMANO_IV_BYTES];
@@ -71,6 +89,9 @@ public final class CifradorAesGcm {
             Cipher cifrador = Cipher.getInstance(TRANSFORMACION);
             cifrador.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(llave, ALGORITMO),
                     new GCMParameterSpec(TAMANO_ETIQUETA_BITS, iv));
+            if (datosAutenticados != null && datosAutenticados.length > 0) {
+                cifrador.updateAAD(datosAutenticados);
+            }
             cifrado = cifrador.doFinal(datos);
         } catch (GeneralSecurityException excepcion) {
             throw new ExcepcionCifrado(MENSAJE_ALGORITMO_NO_DISPONIBLE, excepcion);
@@ -88,6 +109,25 @@ public final class CifradorAesGcm {
      *         o la llave no corresponde
      */
     public byte[] descifrar(byte[] llave, byte[] datosCifrados) throws ExcepcionCifrado {
+        return descifrar(llave, datosCifrados, null);
+    }
+
+    /**
+     * Descifra datos y comprueba los datos adicionales autenticados por GCM.
+     *
+     * @param llave llave AES-256 con la que se cifró
+     * @param datosCifrados IV seguido del texto cifrado y la etiqueta
+     * @param datosAutenticados datos adicionales autenticados por GCM
+     * @return datos en claro
+     * @throws ExcepcionCifrado si los datos están incompletos, fueron alterados
+     *         o la llave no corresponde
+     */
+    public byte[] descifrar(
+            byte[] llave,
+            byte[] datosCifrados,
+            byte[] datosAutenticados)
+            throws ExcepcionCifrado {
+
         validarLlave(llave);
         Objects.requireNonNull(datosCifrados, MENSAJE_DATOS_NULOS);
         if (datosCifrados.length < TAMANO_IV_BYTES + TAMANO_ETIQUETA_BYTES) {
@@ -98,6 +138,9 @@ public final class CifradorAesGcm {
             Cipher cifrador = Cipher.getInstance(TRANSFORMACION);
             cifrador.init(Cipher.DECRYPT_MODE, new SecretKeySpec(llave, ALGORITMO),
                     new GCMParameterSpec(TAMANO_ETIQUETA_BITS, datosCifrados, INICIO_IV, TAMANO_IV_BYTES));
+            if (datosAutenticados != null && datosAutenticados.length > 0) {
+                cifrador.updateAAD(datosAutenticados);
+            }
             datos = cifrador.doFinal(datosCifrados, TAMANO_IV_BYTES, datosCifrados.length - TAMANO_IV_BYTES);
         } catch (AEADBadTagException excepcion) {
             throw new ExcepcionCifrado(MENSAJE_DATOS_ALTERADOS, excepcion);

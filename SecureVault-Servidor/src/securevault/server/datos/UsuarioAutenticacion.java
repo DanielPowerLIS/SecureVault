@@ -12,7 +12,6 @@ public class UsuarioAutenticacion {
     private final byte[] passwordSalt;
     private final byte[] passwordHash;
     private final int passwordIteraciones;
-    private final byte[] secretoTotpCifrado;
     private final boolean activo;
 
     public UsuarioAutenticacion(
@@ -23,7 +22,6 @@ public class UsuarioAutenticacion {
             byte[] passwordSalt,
             byte[] passwordHash,
             int passwordIteraciones,
-            byte[] secretoTotpCifrado,
             boolean activo) {
 
         this.usuarioId = usuarioId;
@@ -33,7 +31,6 @@ public class UsuarioAutenticacion {
         this.passwordSalt = passwordSalt.clone();
         this.passwordHash = passwordHash.clone();
         this.passwordIteraciones = passwordIteraciones;
-        this.secretoTotpCifrado = secretoTotpCifrado.clone();
         this.activo = activo;
     }
 
@@ -63,10 +60,6 @@ public class UsuarioAutenticacion {
 
     public int getPasswordIteraciones() {
         return passwordIteraciones;
-    }
-
-    public byte[] getSecretoTotpCifrado() {
-        return secretoTotpCifrado.clone();
     }
 
     public boolean isActivo() {

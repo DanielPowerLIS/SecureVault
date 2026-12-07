@@ -17,6 +17,35 @@ public final class Mensaje {
     /** Campo con el token de acceso de cada petición después del inicio de sesión. */
     public static final String CAMPO_TOKEN = "token";
 
+    /** Campo cifrado con usuario y contraseña en INICIAR_SESION. */
+    public static final String CAMPO_CREDENCIALES_CIFRADAS =
+            "credencialesCifradas";
+
+    /** Campo con el identificador del desafío MFA enviado al cliente. */
+    public static final String CAMPO_DESAFIO_MFA_ID = "desafioMfaId";
+
+    /** Campo cifrado con el código MFA enviado por el cliente. */
+    public static final String CAMPO_CODIGO_MFA_CIFRADO =
+            "codigoMfaCifrado";
+
+    /** Campo de respuesta con la hora de expiración en milisegundos. */
+    public static final String CAMPO_EXPIRA_EN_MS = "expiraEnMs";
+
+    /** Campo de respuesta con el identificador del usuario autenticado. */
+    public static final String CAMPO_USUARIO_ID = "usuarioId";
+
+    /** Campo de respuesta con el nombre de usuario autenticado. */
+    public static final String CAMPO_NOMBRE_USUARIO = "nombreUsuario";
+
+    /** Campo de respuesta con el código del rol autenticado. */
+    public static final String CAMPO_ROL_CODIGO = "rolCodigo";
+
+    /** Campo interno que solo se crea después de descifrar el login en servidor. */
+    public static final String CAMPO_CONTRASENA = "contrasena";
+
+    /** Campo interno que solo se crea después de descifrar el MFA en servidor. */
+    public static final String CAMPO_CODIGO_MFA = "codigoMfa";
+
     private static final String MENSAJE_TIPO_NULO = "El tipo del mensaje es obligatorio";
     private static final String MENSAJE_CAMPOS_NULOS = "Los campos del mensaje son obligatorios";
     private static final String MENSAJE_CAMPO_NULO = "Los campos no admiten nombres ni valores nulos";

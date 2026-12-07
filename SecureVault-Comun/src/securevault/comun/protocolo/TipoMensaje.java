@@ -7,8 +7,11 @@ package securevault.comun.protocolo;
  */
 public enum TipoMensaje {
 
-    /** Inicio de sesión con contraseña y código MFA. */
+    /** Primera fase: valida la contraseña y solicita el código por correo. */
     INICIAR_SESION,
+
+    /** Segunda fase: valida el código MFA enviado al correo. */
+    VERIFICAR_CODIGO_MFA,
 
     /** Cierre de sesión y revocación del token. */
     CERRAR_SESION,

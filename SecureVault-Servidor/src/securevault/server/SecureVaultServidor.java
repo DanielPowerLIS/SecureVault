@@ -12,6 +12,8 @@ import securevault.server.datos.ConexionBD;
 import securevault.server.datos.BitacoraRepository;
 import securevault.server.datos.TokenRevocadoRepository;
 import securevault.server.datos.UsuarioRepository;
+import securevault.server.datos.LlavePublicaRepository;
+import securevault.server.red.ManejadorRegistroLlavePublica;
 import securevault.server.red.ManejadorCierreSesion;
 import securevault.server.red.DespachadorMensajes;
 import securevault.server.red.LlavesServidor;
@@ -135,6 +137,13 @@ public class SecureVaultServidor {
                         control,
                         new ManejadorEjecutarAuditoria(bitacora),
                         Collections.singleton("AUDITOR")));
+        
+        despachador.registrar(
+        TipoMensaje.REGISTRAR_LLAVE_PUBLICA,
+        new ManejadorRegistroLlavePublica(
+                tokens,
+                new LlavePublicaRepository(conexionBD),
+                bitacora));
 
         ServidorCentral servidor =
                 new ServidorCentral(PUERTO, despachador,

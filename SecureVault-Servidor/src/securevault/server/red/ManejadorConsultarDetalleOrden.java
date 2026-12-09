@@ -16,6 +16,7 @@ import java.util.logging.Logger;
 import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.dominio.DetalleOrden;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.dominio.UsuarioId;
@@ -115,7 +116,7 @@ public final class ManejadorConsultarDetalleOrden implements ManejadorMensaje {
 
     private static Mensaje crearRespuesta(DetalleOrden detalle) {
         ResumenOrden resumen = detalle.getResumen();
-        DocumentoRespaldo documento = detalle.getDocumento();
+        DocumentosRespaldo documentos = detalle.getDocumentos();
         Map<String, String> campos = new LinkedHashMap<>();
         campos.put(CamposOrden.CAMPO_ORDEN_ID, resumen.getFolio().toString());
         campos.put(CamposOrden.CAMPO_SOLICITANTE_ID, resumen.getSolicitanteId().toString());
@@ -125,16 +126,30 @@ public final class ManejadorConsultarDetalleOrden implements ManejadorMensaje {
         campos.put(CamposOrden.CAMPO_ESTADO, resumen.getEstado().name());
         campos.put(CamposOrden.CAMPO_FECHA_CREACION_EPOCH_MS,
                 Long.toString(resumen.getFechaCreacionEpochMs()));
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_NOMBRE, documento.getNombreArchivo());
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME, documento.getTipoMime());
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_CONTENIDO,
-                codificarBytes(documento.getContenidoArchivo()));
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_HASH, codificarBytes(documento.getHashArchivo()));
+        if (documentos.getCantidad() == 1) {
+            agregarDocumento(campos, "", documentos.getDocumentos().get(0));
+        } else {
+            campos.put(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS,
+                    Integer.toString(documentos.getCantidad()));
+            for (int indice = 0; indice < documentos.getCantidad(); indice++) {
+                agregarDocumento(campos, CamposOrden.prefijoDocumento(indice),
+                        documentos.getDocumentos().get(indice));
+            }
+        }
         campos.put(CamposOrden.CAMPO_FIRMA_SOLICITANTE,
                 codificarBytes(detalle.getFirmaSolicitante()));
         campos.put(CamposOrden.CAMPO_LLAVE_PUBLICA,
                 codificarBytes(detalle.getLlavePublicaSolicitanteDer()));
         return new Mensaje(TipoMensaje.RESPUESTA_EXITOSA, campos);
+    }
+
+    private static void agregarDocumento(Map<String, String> campos,
+            String prefijo, DocumentoRespaldo documento) {
+        campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_NOMBRE, documento.getNombreArchivo());
+        campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME, documento.getTipoMime());
+        campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_CONTENIDO,
+                codificarBytes(documento.getContenidoArchivo()));
+        campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_HASH, codificarBytes(documento.getHashArchivo()));
     }
 
     private static String codificarBytes(byte[] contenido) {

@@ -3,6 +3,8 @@ package securevault.server.red;
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
@@ -17,6 +19,7 @@ import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
@@ -112,11 +115,11 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
         if (!"OPERADOR".equals(token.getRolCodigo())) {
             return Mensaje.crearError(CodigoError.PERMISO_DENEGADO);
         }
-        if (peticion.getTipo() != TipoMensaje.REGISTRAR_ORDEN
-                || !peticion.getCampos().keySet().equals(CAMPOS_REGISTRO)) {
+        if (peticion.getTipo() != TipoMensaje.REGISTRAR_ORDEN) {
             return Mensaje.crearError(CodigoError.MENSAJE_INVALIDO);
         }
 
+        validarCamposDocumentos(peticion);
         UsuarioId solicitanteId = new UsuarioId(token.getUsuarioId());
         Monto monto = new Monto(peticion.getCampo(CamposOrden.CAMPO_MONTO));
         Beneficiario beneficiario = new Beneficiario(
@@ -125,26 +128,18 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
                 peticion.getCampo(CamposOrden.CAMPO_DESCRIPCION));
 
         byte[] firma = null;
-        byte[] contenidoDocumento = null;
         try {
             firma = decodificarBytes(
                     peticion.getCampo(CamposOrden.CAMPO_FIRMA_SOLICITANTE), 256, 512);
-            contenidoDocumento = decodificarBytes(
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_CONTENIDO),
-                    1, DocumentoRespaldo.TAMANO_MAXIMO_BYTES);
-
-            DocumentoRespaldo documento = new DocumentoRespaldo(
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_NOMBRE),
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME),
-                    contenidoDocumento);
+            DocumentosRespaldo documentos = leerDocumentos(peticion);
 
             Optional<byte[]> llavePublica = llavesPublicas.buscarPorUsuarioId(
                     solicitanteId.getIdentificadorUsuario());
             if (!llavePublica.isPresent()) {
                 return Mensaje.crearError(CodigoError.LLAVE_PUBLICA_NO_REGISTRADA);
             }
-            if (!verificador.verificarRegistro(solicitanteId, monto, beneficiario,
-                    descripcion, documento, llavePublica.get(), firma)) {
+            if (!verificador.verificarRegistroConDocumentos(solicitanteId, monto, beneficiario,
+                    descripcion, documentos, llavePublica.get(), firma)) {
                 return Mensaje.crearError(CodigoError.FIRMA_INVALIDA);
             }
 
@@ -153,8 +148,8 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
                 return Mensaje.crearError(CodigoError.ERROR_INTERNO);
             }
 
-            Folio folio = ordenes.registrar(solicitanteId, monto, beneficiario,
-                    descripcion, documento, firma);
+            Folio folio = ordenes.registrarConDocumentos(solicitanteId, monto, beneficiario,
+                    descripcion, documentos, firma);
 
             Map<String, String> campos = new LinkedHashMap<>();
             campos.put(CamposOrden.CAMPO_ORDEN_ID, folio.toString());
@@ -164,10 +159,55 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
             if (firma != null) {
                 Arrays.fill(firma, (byte) 0);
             }
-            if (contenidoDocumento != null) {
-                Arrays.fill(contenidoDocumento, (byte) 0);
+        }
+    }
+
+    private static int validarCamposDocumentos(Mensaje peticion) {
+        if (!peticion.tieneCampo(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS)) {
+            if (!peticion.getCampos().keySet().equals(CAMPOS_REGISTRO)) {
+                throw new IllegalArgumentException("Los campos de registro no son válidos.");
+            }
+            return 1;
+        }
+        String cantidadTexto = peticion.getCampo(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS);
+        if (!cantidadTexto.matches("[1-5]")) {
+            throw new IllegalArgumentException("La orden debe incluir entre 1 y 5 documentos.");
+        }
+        int cantidad = Integer.parseInt(cantidadTexto);
+        Set<String> esperados = new HashSet<>(Arrays.asList(Mensaje.CAMPO_TOKEN,
+                CamposOrden.CAMPO_MONTO, CamposOrden.CAMPO_BENEFICIARIO,
+                CamposOrden.CAMPO_DESCRIPCION, CamposOrden.CAMPO_FIRMA_SOLICITANTE,
+                CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS));
+        for (int indice = 0; indice < cantidad; indice++) {
+            String prefijo = CamposOrden.prefijoDocumento(indice);
+            esperados.add(prefijo + CamposOrden.CAMPO_DOCUMENTO_NOMBRE);
+            esperados.add(prefijo + CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME);
+            esperados.add(prefijo + CamposOrden.CAMPO_DOCUMENTO_CONTENIDO);
+        }
+        if (!peticion.getCampos().keySet().equals(esperados)) {
+            throw new IllegalArgumentException("Los campos de los documentos no coinciden con su cantidad.");
+        }
+        return cantidad;
+    }
+
+    private static DocumentosRespaldo leerDocumentos(Mensaje peticion) {
+        int cantidad = validarCamposDocumentos(peticion);
+        boolean usaIndices = peticion.tieneCampo(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS);
+        List<DocumentoRespaldo> documentos = new ArrayList<>();
+        for (int indice = 0; indice < cantidad; indice++) {
+            String prefijo = usaIndices ? CamposOrden.prefijoDocumento(indice) : "";
+            byte[] contenido = decodificarBytes(peticion.getCampo(
+                    prefijo + CamposOrden.CAMPO_DOCUMENTO_CONTENIDO),
+                    1, DocumentoRespaldo.TAMANO_MAXIMO_BYTES);
+            try {
+                documentos.add(new DocumentoRespaldo(
+                        peticion.getCampo(prefijo + CamposOrden.CAMPO_DOCUMENTO_NOMBRE),
+                        peticion.getCampo(prefijo + CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME), contenido));
+            } finally {
+                Arrays.fill(contenido, (byte) 0);
             }
         }
+        return new DocumentosRespaldo(documentos);
     }
 
     private static byte[] decodificarBytes(

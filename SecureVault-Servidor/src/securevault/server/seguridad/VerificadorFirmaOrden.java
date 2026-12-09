@@ -10,6 +10,7 @@ import java.util.Arrays;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
 import securevault.comun.firma.ContenidoFirmableOrden;
@@ -35,25 +36,51 @@ public final class VerificadorFirmaOrden {
             byte[] llavePublicaDer,
             byte[] firmaSolicitante) throws GeneralSecurityException {
 
-        if (firmaSolicitante == null || firmaSolicitante.length == 0
-                || firmaSolicitante.length > MAXIMO_FIRMA_BYTES) {
+        RSAPublicKey llavePublica = prepararVerificacion(llavePublicaDer, firmaSolicitante);
+        if (llavePublica == null) {
             return false;
         }
-
-        RSAPublicKey llavePublica = cargarLlavePublica(llavePublicaDer);
-        int tamanoFirmaEsperado = (llavePublica.getModulus().bitLength() + 7) / 8;
-        if (firmaSolicitante.length != tamanoFirmaEsperado) {
-            return false;
-        }
-
         byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistro(
                 solicitanteId, monto, beneficiario, descripcion, documento);
+        return verificarContenido(contenidoFirmable, llavePublica, firmaSolicitante);
+    }
 
+    public boolean verificarRegistroConDocumentos(
+            UsuarioId solicitanteId,
+            Monto monto,
+            Beneficiario beneficiario,
+            Descripcion descripcion,
+            DocumentosRespaldo documentos,
+            byte[] llavePublicaDer,
+            byte[] firmaSolicitante) throws GeneralSecurityException {
+
+        RSAPublicKey llavePublica = prepararVerificacion(llavePublicaDer, firmaSolicitante);
+        if (llavePublica == null) {
+            return false;
+        }
+        byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistroConDocumentos(
+                solicitanteId, monto, beneficiario, descripcion, documentos);
+        return verificarContenido(contenidoFirmable, llavePublica, firmaSolicitante);
+    }
+
+    private RSAPublicKey prepararVerificacion(byte[] llavePublicaDer, byte[] firmaSolicitante)
+            throws GeneralSecurityException {
+        if (firmaSolicitante == null || firmaSolicitante.length == 0
+                || firmaSolicitante.length > MAXIMO_FIRMA_BYTES) {
+            return null;
+        }
+        RSAPublicKey llavePublica = cargarLlavePublica(llavePublicaDer);
+        int tamanoFirmaEsperado = (llavePublica.getModulus().bitLength() + 7) / 8;
+        return firmaSolicitante.length == tamanoFirmaEsperado ? llavePublica : null;
+    }
+
+    private boolean verificarContenido(byte[] contenidoFirmable,
+            RSAPublicKey llavePublica, byte[] firmaSolicitante)
+            throws GeneralSecurityException {
         try {
             Signature verificador = Signature.getInstance(ALGORITMO_FIRMA);
             verificador.initVerify(llavePublica);
             verificador.update(contenidoFirmable);
-
             try {
                 return verificador.verify(firmaSolicitante);
             } catch (SignatureException firmaInvalida) {

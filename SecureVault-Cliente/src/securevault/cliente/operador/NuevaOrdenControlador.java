@@ -5,11 +5,18 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import javafx.concurrent.Task;
+import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.SelectionMode;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -22,6 +29,7 @@ import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.Monto;
 import securevault.comun.protocolo.CamposOrden;
@@ -38,7 +46,10 @@ public final class NuevaOrdenControlador {
     @FXML private TextField campoMonto;
     @FXML private TextField campoBeneficiario;
     @FXML private TextArea campoDescripcion;
-    @FXML private TextField campoDocumento;
+    @FXML private ListView<Path> listaDocumentos;
+    @FXML private Label cantidadDocumentos;
+    @FXML private Button botonAgregarDocumentos;
+    @FXML private Button botonQuitarDocumentos;
     @FXML private PasswordField campoContrasenaFirma;
     @FXML private Label archivoFirmaMostrado;
     @FXML private Label estadoOrden;
@@ -48,11 +59,31 @@ public final class NuevaOrdenControlador {
     private ConexionServidor conexion;
     private SesionUsuario sesion;
     private Path archivoFirma;
-    private Path documentoSeleccionado;
     private boolean envioEnCurso;
     private boolean registroSinConfirmar;
     private boolean sesionRechazada;
     private Folio folioRegistrado;
+
+    @FXML
+    private void initialize() {
+        listaDocumentos.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        listaDocumentos.setCellFactory(lista -> new ListCell<Path>() {
+            @Override
+            protected void updateItem(Path archivo, boolean vacio) {
+                super.updateItem(archivo, vacio);
+                if (vacio || archivo == null) {
+                    setText(null);
+                    setTooltip(null);
+                } else {
+                    setText(archivo.getFileName() == null
+                            ? archivo.toString() : archivo.getFileName().toString());
+                    setTooltip(new Tooltip(archivo.toString()));
+                }
+            }
+        });
+        listaDocumentos.getSelectionModel().getSelectedItems().addListener(
+                (ListChangeListener<Path>) cambio -> actualizarControles());
+    }
 
     public void configurar(ConexionServidor conexion,
             SesionUsuario sesion, Path archivoFirma) {
@@ -65,7 +96,7 @@ public final class NuevaOrdenControlador {
         archivoFirmaMostrado.setText("Archivo de firma: " + archivoFirma.getFileName());
         estadoOrden.setText(sesion.haExpirado()
                 ? "La sesión venció. Inicia sesión de nuevo."
-                : "Completa los datos y selecciona el documento de respaldo.");
+                : "Completa los datos y agrega entre 1 y 5 documentos de respaldo.");
         actualizarControles();
     }
 
@@ -92,17 +123,52 @@ public final class NuevaOrdenControlador {
     }
 
     @FXML
-    private void seleccionarDocumento() {
+    private void agregarDocumentos() {
         if (!puedeEnviar()) {
             return;
         }
         FileChooser selector = new FileChooser();
-        selector.setTitle("Seleccionar documento de respaldo");
-        File seleccionado = selector.showOpenDialog(estadoOrden.getScene().getWindow());
-        if (seleccionado != null) {
-            documentoSeleccionado = seleccionado.toPath();
-            campoDocumento.setText(documentoSeleccionado.toString());
+        selector.setTitle("Agregar documentos de respaldo");
+        List<File> seleccionados = selector.showOpenMultipleDialog(estadoOrden.getScene().getWindow());
+        if (seleccionados != null) {
+            List<Path> rutas = new ArrayList<>();
+            for (File archivo : seleccionados) {
+                rutas.add(archivo.toPath());
+            }
+            agregarRutas(rutas);
         }
+    }
+
+    private void agregarRutas(List<Path> rutas) {
+        if (!puedeEnviar()) {
+            return;
+        }
+        List<Path> seleccionCompleta = new ArrayList<>(listaDocumentos.getItems());
+        for (Path ruta : rutas) {
+            Path normalizada = ruta.toAbsolutePath().normalize();
+            if (!seleccionCompleta.contains(normalizada)) {
+                seleccionCompleta.add(normalizada);
+            }
+            if (seleccionCompleta.size() > DocumentosRespaldo.CANTIDAD_MAXIMA) {
+                estadoOrden.setText("Solo puedes agregar hasta 5 documentos. Selecciona menos archivos.");
+                return;
+            }
+        }
+        listaDocumentos.getItems().setAll(seleccionCompleta);
+        estadoOrden.setText("Documentos seleccionados: " + seleccionCompleta.size());
+        actualizarControles();
+    }
+
+    @FXML
+    private void quitarDocumentos() {
+        if (!puedeEnviar()) {
+            return;
+        }
+        List<Path> seleccionados = new ArrayList<>(
+                listaDocumentos.getSelectionModel().getSelectedItems());
+        listaDocumentos.getItems().removeAll(seleccionados);
+        estadoOrden.setText("Documentos seleccionados: " + listaDocumentos.getItems().size());
+        actualizarControles();
     }
 
     @FXML
@@ -120,8 +186,9 @@ public final class NuevaOrdenControlador {
             monto = new Monto(campoMonto.getText());
             beneficiario = new Beneficiario(campoBeneficiario.getText());
             descripcion = new Descripcion(campoDescripcion.getText());
-            if (documentoSeleccionado == null) {
-                throw new IllegalArgumentException("Selecciona un documento de respaldo.");
+            if (listaDocumentos.getItems().isEmpty()
+                    || listaDocumentos.getItems().size() > DocumentosRespaldo.CANTIDAD_MAXIMA) {
+                throw new IllegalArgumentException("Agrega entre 1 y 5 documentos de respaldo.");
             }
             if (contrasena.length < 12) {
                 throw new IllegalArgumentException(
@@ -133,19 +200,23 @@ public final class NuevaOrdenControlador {
             return;
         }
 
-        Path documentoParaEnviar = documentoSeleccionado;
+        List<Path> documentosParaEnviar = new ArrayList<>(listaDocumentos.getItems());
         envioEnCurso = true;
         actualizarControles();
-        estadoOrden.setText("Leyendo el documento, firmando y enviando la orden...");
+        estadoOrden.setText("Leyendo los documentos, firmando y enviando la orden...");
         Task<Mensaje> envio = new Task<Mensaje>() {
             @Override
             protected Mensaje call() throws IOException, GeneralSecurityException {
                 try {
-                    DocumentoRespaldo documento =
-                            new LectorDocumentoRespaldo().leer(documentoParaEnviar);
-                    return new ServicioRegistroOrden(conexion).registrar(
+                    List<DocumentoRespaldo> documentosLeidos = new ArrayList<>();
+                    LectorDocumentoRespaldo lector = new LectorDocumentoRespaldo();
+                    for (Path ruta : documentosParaEnviar) {
+                        documentosLeidos.add(lector.leer(ruta));
+                    }
+                    DocumentosRespaldo documentos = new DocumentosRespaldo(documentosLeidos);
+                    return new ServicioRegistroOrden(conexion).registrarConDocumentos(
                             sesion, archivoFirma, contrasena,
-                            monto, beneficiario, descripcion, documento);
+                            monto, beneficiario, descripcion, documentos);
                 } finally {
                     Arrays.fill(contrasena, '\0');
                 }
@@ -177,7 +248,7 @@ public final class NuevaOrdenControlador {
                 estadoOrden.setText("La sesión venció. Inicia sesión de nuevo.");
             } else if (causa instanceof IOException
                     || causa instanceof GeneralSecurityException) {
-                estadoOrden.setText("No se pudo preparar la orden. Revisa el documento, "
+                estadoOrden.setText("No se pudo preparar la orden. Revisa los documentos, "
                         + "el archivo de firma y su contraseña.");
             } else {
                 estadoOrden.setText("No se pudo preparar la orden.");
@@ -228,7 +299,12 @@ public final class NuevaOrdenControlador {
                 || registroSinConfirmar || sesionRechazada
                 || sesion == null || sesion.haExpirado();
         formulario.setDisable(bloqueado);
-        botonEnviar.setDisable(bloqueado);
+        int cantidad = listaDocumentos.getItems().size();
+        cantidadDocumentos.setText("Documentos: " + cantidad + " de " + DocumentosRespaldo.CANTIDAD_MAXIMA);
+        botonAgregarDocumentos.setDisable(bloqueado || cantidad >= DocumentosRespaldo.CANTIDAD_MAXIMA);
+        botonQuitarDocumentos.setDisable(bloqueado
+                || listaDocumentos.getSelectionModel().getSelectedItems().isEmpty());
+        botonEnviar.setDisable(bloqueado || cantidad == 0);
         botonCerrar.setDisable(envioEnCurso);
     }
 

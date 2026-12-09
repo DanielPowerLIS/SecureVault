@@ -8,6 +8,7 @@ import java.util.Arrays;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
 import securevault.comun.firma.ContenidoFirmableOrden;
@@ -35,6 +36,25 @@ public final class FirmadorOrden {
         byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistro(
                 solicitanteId, monto, beneficiario, descripcion, documento);
 
+        return firmarContenido(contenidoFirmable, llavePrivada);
+    }
+
+    public byte[] firmarRegistroConDocumentos(
+            UsuarioId solicitanteId,
+            Monto monto,
+            Beneficiario beneficiario,
+            Descripcion descripcion,
+            DocumentosRespaldo documentos,
+            PrivateKey llavePrivada) throws GeneralSecurityException {
+
+        validarLlavePrivada(llavePrivada);
+        byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistroConDocumentos(
+                solicitanteId, monto, beneficiario, descripcion, documentos);
+        return firmarContenido(contenidoFirmable, llavePrivada);
+    }
+
+    private byte[] firmarContenido(byte[] contenidoFirmable, PrivateKey llavePrivada)
+            throws GeneralSecurityException {
         try {
             Signature firmador = Signature.getInstance(ALGORITMO_FIRMA);
             firmador.initSign(llavePrivada);

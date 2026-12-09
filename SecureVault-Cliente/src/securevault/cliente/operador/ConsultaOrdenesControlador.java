@@ -11,13 +11,18 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
+import javafx.stage.Modality;
 import javafx.stage.WindowEvent;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.controlador.PantallaDetalleOrdenControlador;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.protocolo.CodigoError;
@@ -47,6 +52,7 @@ public final class ConsultaOrdenesControlador {
     @FXML private Button botonAnterior;
     @FXML private Button botonSiguiente;
     @FXML private Button botonCerrar;
+    @FXML private Button botonVerDetalle;
 
     private final Deque<Long> cursoresAnteriores = new ArrayDeque<>();
     private ConexionServidor conexion;
@@ -54,6 +60,7 @@ public final class ConsultaOrdenesControlador {
     private PaginaOrdenes paginaActual;
     private int numeroPagina;
     private boolean consultaEnCurso;
+    private boolean detalleAbierto;
     private boolean siguientesAgotados;
     private boolean sesionRechazada;
     private boolean accesoDenegado;
@@ -74,6 +81,8 @@ public final class ConsultaOrdenesControlador {
         columnaDescripcion.setCellValueFactory(celda ->
                 new ReadOnlyStringWrapper(celda.getValue().getDescripcion().toString()));
         tablaOrdenes.setPlaceholder(new Label("Pulsa Actualizar para consultar tus órdenes."));
+        tablaOrdenes.getSelectionModel().selectedItemProperty().addListener(
+                (observable, anterior, seleccionado) -> actualizarControles());
     }
 
     public void configurar(ConexionServidor conexion, SesionUsuario sesion) {
@@ -92,7 +101,7 @@ public final class ConsultaOrdenesControlador {
     public void configurarVentana(Stage ventana) {
         ventana.addEventHandler(WindowEvent.WINDOW_SHOWN, evento -> actualizar());
         ventana.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, evento -> {
-            if (consultaEnCurso) {
+            if (consultaEnCurso || detalleAbierto) {
                 evento.consume();
             }
         });
@@ -124,7 +133,7 @@ public final class ConsultaOrdenesControlador {
     }
 
     private void consultarPagina(long cursor, Movimiento movimiento) {
-        if (consultaEnCurso || sesionRechazada || accesoDenegado || sesion == null) {
+        if (consultaEnCurso || detalleAbierto || sesionRechazada || accesoDenegado || sesion == null) {
             return;
         }
         if (sesion.haExpirado()) {
@@ -196,6 +205,50 @@ public final class ConsultaOrdenesControlador {
         hilo.start();
     }
 
+    @FXML
+    private void verDetalle() {
+        if (consultaEnCurso || detalleAbierto || sesionRechazada || accesoDenegado || sesion == null) {
+            return;
+        }
+        if (sesion.haExpirado()) {
+            sesionRechazada = true;
+            borrarPagina();
+            estadoConsulta.setText("La sesión venció. Inicia sesión de nuevo.");
+            actualizarControles();
+            return;
+        }
+        ResumenOrden seleccionada = tablaOrdenes.getSelectionModel().getSelectedItem();
+        if (seleccionada == null) {
+            return;
+        }
+        try {
+            FXMLLoader cargador = new FXMLLoader(getClass().getResource(
+                    "/securevault/cliente/vista/fxml/PantallaDetalleOrden.fxml"));
+            Parent raiz = cargador.load();
+            PantallaDetalleOrdenControlador controlador = cargador.getController();
+            controlador.configurar(conexion, sesion, seleccionada.getFolio());
+            Stage ventana = new Stage();
+            ventana.initOwner(estadoConsulta.getScene().getWindow());
+            ventana.initModality(Modality.WINDOW_MODAL);
+            ventana.setTitle("Detalle de la orden " + seleccionada.getFolio());
+            ventana.setScene(new Scene(raiz));
+            controlador.configurarVentana(ventana);
+            detalleAbierto = true;
+            actualizarControles();
+            ventana.showAndWait();
+            if (controlador.requiereIniciarSesion()) {
+                sesionRechazada = true;
+                borrarPagina();
+                estadoConsulta.setText("La sesión ya no es válida. Inicia sesión de nuevo.");
+            }
+        } catch (IOException excepcion) {
+            estadoConsulta.setText("No se pudo abrir el detalle de la orden. Se conserva la página consultada.");
+        } finally {
+            detalleAbierto = false;
+            actualizarControles();
+        }
+    }
+
     private void borrarPagina() {
         tablaOrdenes.getItems().clear();
         paginaActual = null;
@@ -205,19 +258,20 @@ public final class ConsultaOrdenesControlador {
     }
 
     private void actualizarControles() {
-        boolean bloqueado = consultaEnCurso || sesionRechazada || accesoDenegado
+        boolean bloqueado = consultaEnCurso || detalleAbierto || sesionRechazada || accesoDenegado
                 || sesion == null || sesion.haExpirado();
         botonActualizar.setDisable(bloqueado);
         botonAnterior.setDisable(bloqueado || cursoresAnteriores.isEmpty());
         botonSiguiente.setDisable(bloqueado || paginaActual == null
                 || !paginaActual.puedeHaberMas() || siguientesAgotados);
-        botonCerrar.setDisable(consultaEnCurso);
-        tablaOrdenes.setDisable(consultaEnCurso || sesionRechazada || accesoDenegado);
+        botonCerrar.setDisable(consultaEnCurso || detalleAbierto);
+        botonVerDetalle.setDisable(bloqueado || tablaOrdenes.getSelectionModel().getSelectedItem() == null);
+        tablaOrdenes.setDisable(consultaEnCurso || detalleAbierto || sesionRechazada || accesoDenegado);
     }
 
     @FXML
     private void cerrarConsulta() {
-        if (!consultaEnCurso) {
+        if (!consultaEnCurso && !detalleAbierto) {
             ((Stage) estadoConsulta.getScene().getWindow()).close();
         }
     }

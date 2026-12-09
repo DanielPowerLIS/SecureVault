@@ -16,6 +16,7 @@ import securevault.server.datos.LlavePublicaRepository;
 import securevault.server.datos.OrdenRepository;
 import securevault.server.red.ManejadorRegistroLlavePublica;
 import securevault.server.red.ManejadorRegistroOrden;
+import securevault.server.red.ManejadorDecisionOrden;
 import securevault.server.red.ManejadorConsultarOrdenes;
 import securevault.server.red.ManejadorConsultarDetalleOrden;
 import securevault.server.red.ManejadorCierreSesion;
@@ -35,6 +36,7 @@ import securevault.server.seguridad.DescifradorAutenticacion;
 import securevault.server.seguridad.ServicioAutenticacion;
 import securevault.server.seguridad.ServicioBitacora;
 import securevault.server.seguridad.ServicioMfaCorreo;
+import securevault.server.seguridad.ServicioMfaDecision;
 import securevault.server.seguridad.ServicioTokenHmac;
 import securevault.server.seguridad.VerificadorContrasena;
 import securevault.comun.protocolo.TipoMensaje;
@@ -84,6 +86,7 @@ public class SecureVaultServidor {
         final ServicioTokenHmac tokens;
         final ServicioAutenticacion autenticacion;
         final ServicioMfaCorreo mfaCorreo;
+        final ServicioMfaDecision mfaDecision;
         final DescifradorAutenticacion descifrador;
         final PrivateKey llavePrivada;
 
@@ -106,6 +109,7 @@ public class SecureVaultServidor {
                         usuarios,
                         configuracion.getPropiedadesCorreo(),
                         llaveMfa);
+                mfaDecision = new ServicioMfaDecision(mfaCorreo, llaveMfa);
             } finally {
                 java.util.Arrays.fill(llaveToken, (byte) 0);
                 java.util.Arrays.fill(llaveMfa, (byte) 0);
@@ -170,6 +174,12 @@ public class SecureVaultServidor {
             despachador.registrar(
                     TipoMensaje.CONSULTAR_DETALLE_ORDEN,
                     new ManejadorConsultarDetalleOrden(tokens, ordenes, bitacora));
+
+            ManejadorDecisionOrden decisiones = new ManejadorDecisionOrden(
+                    tokens, llavesPublicas, ordenes, mfaDecision, descifrador, bitacora);
+            despachador.registrar(TipoMensaje.SOLICITAR_MFA_DECISION, decisiones);
+            despachador.registrar(TipoMensaje.AUTORIZAR_ORDEN, decisiones);
+            despachador.registrar(TipoMensaje.RECHAZAR_ORDEN, decisiones);
 
             ServidorCentral servidor =
                     new ServidorCentral(PUERTO, despachador,

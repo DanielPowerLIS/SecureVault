@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.sql.SQLException;
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -69,6 +70,29 @@ public final class ServicioBitacora {
                     detalle,
                     hashAnterior,
                     hashEvento);
+        } finally {
+            limpiar(hashAnterior);
+            limpiar(hashEvento);
+        }
+    }
+
+    public void registrarEventoEnTransaccion(Connection conexion, Long usuarioId,
+            String accion, String resultado, String detalle, long fechaEpochMs)
+            throws SQLException, GeneralSecurityException {
+        Objects.requireNonNull(conexion, "La conexión de la transacción es obligatoria.");
+        if (!Thread.holdsLock(this)) {
+            throw new IllegalStateException("La bitácora debe permanecer bloqueada hasta terminar la transacción.");
+        }
+        if (conexion.getAutoCommit()) {
+            throw new IllegalArgumentException("El evento requiere una transacción activa.");
+        }
+        validarEvento(usuarioId, accion, resultado, detalle, fechaEpochMs);
+        byte[] hashAnterior = repositorio.obtenerUltimoHashEvento(conexion);
+        byte[] hashEvento = null;
+        try {
+            hashEvento = calcularHash(hashAnterior, fechaEpochMs, usuarioId, accion, resultado, detalle);
+            repositorio.insertar(conexion, fechaEpochMs, usuarioId, accion, resultado,
+                    detalle, hashAnterior, hashEvento);
         } finally {
             limpiar(hashAnterior);
             limpiar(hashEvento);

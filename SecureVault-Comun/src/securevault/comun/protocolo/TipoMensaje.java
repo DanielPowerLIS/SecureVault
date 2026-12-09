@@ -31,6 +31,8 @@ public enum TipoMensaje {
     /** Consulta individual del documento y firma de una orden accesible. */
     CONSULTAR_DETALLE_ORDEN,
 
+    SOLICITAR_MFA_DECISION,
+
     /** Autorización de una orden con MFA y firma del autorizador. */
     AUTORIZAR_ORDEN,
 

@@ -13,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
+import securevault.comun.dominio.DecisionOrden;
 import securevault.comun.dominio.DetalleOrden;
 import securevault.comun.dominio.DocumentoRespaldo;
 import securevault.comun.dominio.DocumentosRespaldo;
@@ -33,6 +35,8 @@ import securevault.comun.dominio.UsuarioId;
 import securevault.server.seguridad.CifradorDatosOrden;
 import securevault.server.seguridad.CifradorDatosOrden.Campo;
 import securevault.server.seguridad.VerificadorFirmaOrden;
+import securevault.server.seguridad.VerificadorDecisionOrden;
+import securevault.server.seguridad.ServicioBitacora;
 
 /**
  *
@@ -105,6 +109,166 @@ public final class OrdenRepository {
         }
     }
 
+    public boolean registrarDecisionPendiente(UsuarioId autorizadorId, Folio folio,
+            DecisionOrden decision, byte[] firmaAutorizador, ServicioBitacora bitacora,
+            ConfirmacionMfa confirmacion) throws SQLException, ExcepcionCifrado, GeneralSecurityException {
+        Objects.requireNonNull(autorizadorId, "El autorizador es obligatorio.");
+        Objects.requireNonNull(folio, "El folio es obligatorio.");
+        Objects.requireNonNull(decision, "La decisión es obligatoria.");
+        Objects.requireNonNull(bitacora, "La bitácora es obligatoria.");
+        Objects.requireNonNull(confirmacion, "La confirmación MFA es obligatoria.");
+        if (firmaAutorizador == null || firmaAutorizador.length < 256 || firmaAutorizador.length > 512) {
+            throw new IllegalArgumentException("El tamaño de la firma del autorizador no es válido.");
+        }
+        byte[] copiaFirma = firmaAutorizador.clone();
+        try {
+            synchronized (bitacora) {
+                try (Connection conexion = conexionBD.abrir()) {
+                    conexion.setAutoCommit(false);
+                    try {
+                        Optional<UsuarioId> solicitante = bloquearOrdenPendiente(conexion, autorizadorId, folio);
+                        if (!solicitante.isPresent()) {
+                            conexion.rollback();
+                            return false;
+                        }
+                        byte[] publicaAutorizador = bloquearLlavesDecision(
+                                conexion, solicitante.get(), autorizadorId);
+                        if (publicaAutorizador == null) {
+                            conexion.rollback();
+                            return false;
+                        }
+                        DetalleOrden detalle;
+                        try {
+                            Optional<DetalleOrden> encontrado = buscarDetalle(
+                                    conexion, autorizadorId, folio, true, true);
+                            if (!encontrado.isPresent()) {
+                                conexion.rollback();
+                                return false;
+                            }
+                            detalle = encontrado.get();
+                            if (!new VerificadorDecisionOrden().verificarFirmas(
+                                    detalle, autorizadorId, decision, publicaAutorizador, copiaFirma)) {
+                                throw new GeneralSecurityException("La firma de la decisión no es válida.");
+                            }
+                        } finally {
+                            Arrays.fill(publicaAutorizador, (byte) 0);
+                        }
+                        confirmacion.confirmar(detalle);
+                        guardarDecision(conexion, detalle, autorizadorId, decision, copiaFirma);
+                        String accion = decision.getEstadoFinal() == EstadoOrden.AUTORIZADA
+                                ? "AUTORIZAR_ORDEN" : "RECHAZAR_ORDEN";
+                        bitacora.registrarEventoEnTransaccion(conexion,
+                                autorizadorId.getIdentificadorUsuario(), accion, "EXITOSO",
+                                "Orden resuelta. Folio: " + folio + ". Estado: "
+                                        + decision.getEstadoFinal().name() + ".",
+                                System.currentTimeMillis());
+                        conexion.commit();
+                        return true;
+                    } catch (SQLException | ExcepcionCifrado | GeneralSecurityException
+                            | RuntimeException | Error excepcion) {
+                        try {
+                            conexion.rollback();
+                        } catch (SQLException falloRollback) {
+                            excepcion.addSuppressed(falloRollback);
+                        }
+                        throw excepcion;
+                    }
+                }
+            }
+        } finally {
+            Arrays.fill(copiaFirma, (byte) 0);
+        }
+    }
+
+    public interface ConfirmacionMfa {
+        void confirmar(DetalleOrden detalle) throws SQLException, GeneralSecurityException;
+    }
+
+    private static Optional<UsuarioId> bloquearOrdenPendiente(
+            Connection conexion, UsuarioId autorizadorId, Folio folio) throws SQLException {
+        String sql = "SELECT solicitante_id FROM ordenes WHERE orden_id = ? "
+                + "AND estado = 'PENDIENTE' AND solicitante_id <> ? FOR UPDATE";
+        try (PreparedStatement consulta = conexion.prepareStatement(sql)) {
+            consulta.setLong(1, folio.getNumeroFolio());
+            consulta.setLong(2, autorizadorId.getIdentificadorUsuario());
+            try (ResultSet resultado = consulta.executeQuery()) {
+                return resultado.next()
+                        ? Optional.of(new UsuarioId(resultado.getLong("solicitante_id")))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    private static byte[] bloquearLlavesDecision(Connection conexion,
+            UsuarioId solicitanteId, UsuarioId autorizadorId) throws SQLException, GeneralSecurityException {
+        String sql = "SELECT usuario_id, llave_publica_rsa, activo FROM usuarios "
+                + "WHERE usuario_id IN (?, ?) ORDER BY usuario_id ASC FOR UPDATE";
+        byte[] publicaAutorizador = null;
+        boolean solicitanteEncontrado = false;
+        boolean devolverPublica = false;
+        try (PreparedStatement consulta = conexion.prepareStatement(sql)) {
+            consulta.setLong(1, solicitanteId.getIdentificadorUsuario());
+            consulta.setLong(2, autorizadorId.getIdentificadorUsuario());
+            try (ResultSet resultado = consulta.executeQuery()) {
+                while (resultado.next()) {
+                    long usuarioId = resultado.getLong("usuario_id");
+                    if (usuarioId == solicitanteId.getIdentificadorUsuario()) {
+                        solicitanteEncontrado = true;
+                    } else if (usuarioId == autorizadorId.getIdentificadorUsuario()
+                            && resultado.getBoolean("activo")) {
+                        publicaAutorizador = resultado.getBytes("llave_publica_rsa");
+                    }
+                }
+            }
+            if (!solicitanteEncontrado || publicaAutorizador == null) {
+                return null;
+            }
+            if (publicaAutorizador.length == 0 || publicaAutorizador.length > 1024) {
+                throw new GeneralSecurityException("La llave pública del autorizador tiene un tamaño inválido.");
+            }
+            devolverPublica = true;
+            return publicaAutorizador;
+        } finally {
+            if (!devolverPublica && publicaAutorizador != null) {
+                Arrays.fill(publicaAutorizador, (byte) 0);
+            }
+        }
+    }
+
+    private void guardarDecision(Connection conexion, DetalleOrden detalle, UsuarioId autorizadorId,
+            DecisionOrden decision, byte[] firmaAutorizador) throws SQLException, ExcepcionCifrado {
+        ResumenOrden resumen = detalle.getResumen();
+        byte[] motivoCifrado = null;
+        try {
+            if (!decision.getMotivoDecision().isEmpty()) {
+                motivoCifrado = cifrarTexto(resumen.getFolio(), resumen.getSolicitanteId(),
+                        Campo.MOTIVO_DECISION, decision.getMotivoDecision());
+            }
+            String sql = "UPDATE ordenes SET autorizador_id = ?, estado = ?, firma_autorizador = ?, "
+                    + "motivo_decision_cifrado = ?, fecha_decision = CURRENT_TIMESTAMP(3) "
+                    + "WHERE orden_id = ? AND solicitante_id = ? AND estado = 'PENDIENTE'";
+            try (PreparedStatement actualizacion = conexion.prepareStatement(sql)) {
+                actualizacion.setLong(1, autorizadorId.getIdentificadorUsuario());
+                actualizacion.setString(2, decision.getEstadoFinal().name());
+                actualizacion.setBytes(3, firmaAutorizador);
+                if (motivoCifrado == null) {
+                    actualizacion.setNull(4, Types.VARBINARY);
+                } else {
+                    actualizacion.setBytes(4, motivoCifrado);
+                }
+                actualizacion.setLong(5, resumen.getFolio().getNumeroFolio());
+                actualizacion.setLong(6, resumen.getSolicitanteId().getIdentificadorUsuario());
+                if (actualizacion.executeUpdate() != 1) {
+                    throw new SQLException("La orden dejó de estar disponible para registrar la decisión.");
+                }
+            }
+        } finally {
+            if (motivoCifrado != null) {
+                Arrays.fill(motivoCifrado, (byte) 0);
+            }
+        }
+    }
+
     public List<ResumenOrden> consultarPropias(
             UsuarioId solicitanteId, long folioPosterior, int limite)
             throws SQLException, ExcepcionCifrado {
@@ -149,6 +313,14 @@ public final class OrdenRepository {
         Objects.requireNonNull(usuarioId, "El usuario es obligatorio.");
         Objects.requireNonNull(folio, "El folio es obligatorio.");
 
+        try (Connection conexion = conexionBD.abrir()) {
+            return buscarDetalle(conexion, usuarioId, folio, soloPendientes, false);
+        }
+    }
+
+    private Optional<DetalleOrden> buscarDetalle(Connection conexion, UsuarioId usuarioId,
+            Folio folio, boolean soloPendientes, boolean bloquear)
+            throws SQLException, ExcepcionCifrado, GeneralSecurityException {
         int maximoDocumentoCifrado = DocumentoRespaldo.TAMANO_MAXIMO_BYTES + 28;
         String sql = "SELECT o.orden_id, o.solicitante_id, o.monto_cifrado, "
                 + "o.beneficiario_cifrado, o.descripcion_cifrada, o.estado, o.creada_en, "
@@ -164,10 +336,10 @@ public final class OrdenRepository {
                     ? "WHERE o.orden_id = ? AND o.solicitante_id <> ? AND o.estado = 'PENDIENTE'"
                     : "WHERE o.orden_id = ? AND o.solicitante_id = ?")
                 + " ORDER BY d.documento_id ASC LIMIT "
-                + (DocumentosRespaldo.CANTIDAD_MAXIMA + 1);
+                + (DocumentosRespaldo.CANTIDAD_MAXIMA + 1)
+                + (bloquear ? " FOR UPDATE" : "");
 
-        try (Connection conexion = conexionBD.abrir();
-             PreparedStatement consulta = conexion.prepareStatement(sql)) {
+        try (PreparedStatement consulta = conexion.prepareStatement(sql)) {
 
             consulta.setLong(1, folio.getNumeroFolio());
             consulta.setLong(2, usuarioId.getIdentificadorUsuario());

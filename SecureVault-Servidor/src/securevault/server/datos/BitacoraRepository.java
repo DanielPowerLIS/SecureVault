@@ -42,42 +42,38 @@ public final class BitacoraRepository {
      * Devuelve el hash del último evento o 32 bytes en cero si la tabla está vacía.
      */
     public byte[] obtenerUltimoHashEvento() throws SQLException {
-        try (Connection conexion = conexionBD.abrir();
-             PreparedStatement consulta =
-                     conexion.prepareStatement(OBTENER_ULTIMO_HASH);
-             ResultSet resultado = consulta.executeQuery()) {
+        try (Connection conexion = conexionBD.abrir()) {
+            return obtenerUltimoHashEvento(conexion);
+        }
+    }
 
+    public byte[] obtenerUltimoHashEvento(Connection conexion) throws SQLException {
+        try (PreparedStatement consulta = conexion.prepareStatement(OBTENER_ULTIMO_HASH);
+             ResultSet resultado = consulta.executeQuery()) {
             if (!resultado.next()) {
                 return new byte[TAMANO_HASH];
             }
-
             byte[] hash = resultado.getBytes("hash_evento");
             if (hash == null || hash.length != TAMANO_HASH) {
-                throw new SQLException(
-                        "La bitácora contiene un hash con tamaño inválido.");
+                throw new SQLException("La bitácora contiene un hash con tamaño inválido.");
             }
             return hash;
         }
     }
 
-    public void insertar(
-            long fechaEpochMs,
-            Long usuarioId,
-            String accion,
-            String resultado,
-            String detalle,
-            byte[] hashAnterior,
-            byte[] hashEvento)
-            throws SQLException {
+    public void insertar(long fechaEpochMs, Long usuarioId, String accion, String resultado,
+            String detalle, byte[] hashAnterior, byte[] hashEvento) throws SQLException {
+        validarEntrada(fechaEpochMs, usuarioId, accion, resultado, detalle, hashAnterior, hashEvento);
+        try (Connection conexion = conexionBD.abrir()) {
+            insertar(conexion, fechaEpochMs, usuarioId, accion, resultado,
+                    detalle, hashAnterior, hashEvento);
+        }
+    }
 
-        validarEntrada(
-                fechaEpochMs, usuarioId, accion, resultado, detalle,
-                hashAnterior, hashEvento);
-
-        try (Connection conexion = conexionBD.abrir();
-             PreparedStatement insercion =
-                     conexion.prepareStatement(INSERTAR_EVENTO)) {
-
+    public void insertar(Connection conexion, long fechaEpochMs, Long usuarioId, String accion,
+            String resultado, String detalle, byte[] hashAnterior, byte[] hashEvento) throws SQLException {
+        validarEntrada(fechaEpochMs, usuarioId, accion, resultado, detalle, hashAnterior, hashEvento);
+        try (PreparedStatement insercion = conexion.prepareStatement(INSERTAR_EVENTO)) {
             insercion.setLong(1, fechaEpochMs);
             if (usuarioId == null) {
                 insercion.setNull(2, Types.BIGINT);
@@ -89,10 +85,8 @@ public final class BitacoraRepository {
             insercion.setString(5, detalle);
             insercion.setBytes(6, hashAnterior);
             insercion.setBytes(7, hashEvento);
-
             if (insercion.executeUpdate() != 1) {
-                throw new SQLException(
-                        "No se pudo insertar el evento de bitácora.");
+                throw new SQLException("No se pudo insertar el evento de bitácora.");
             }
         }
     }

@@ -27,11 +27,12 @@
                 </Label>
                 <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="botonActualizar" mnemonicParsing="false"
-                        text="Actualizar" />
+                        text="Actualizar" onAction="#actualizar" />
                 <Button fx:id="botonCerrarSesion" mnemonicParsing="false"
-                        text="Cerrar sesión" />
+                        text="Cerrar sesión" onAction="#cerrarSesion" />
             </HBox>
-            <Label text="Revisa las solicitudes antes de tomar una decisión."
+            <Label fx:id="etiquetaSesion" text="" textFill="#555555" wrapText="true" />
+            <Label text="Consulta una orden para comprobar su firma y sus documentos."
                    textFill="#555555" />
         </VBox>
     </top>
@@ -45,20 +46,22 @@
                     <Label text="No hay órdenes pendientes." />
                 </placeholder>
                 <columns>
-                    <TableColumn fx:id="columnaFolio" prefWidth="90.0" text="Folio" />
+                    <TableColumn fx:id="columnaFolio" prefWidth="70.0" text="Folio" />
+                    <TableColumn fx:id="columnaSolicitante" prefWidth="90.0" text="Solicitante" />
                     <TableColumn fx:id="columnaFecha" prefWidth="150.0" text="Fecha" />
-                    <TableColumn fx:id="columnaMonto" prefWidth="120.0" text="Monto" />
-                    <TableColumn fx:id="columnaBeneficiario" prefWidth="190.0"
-                                 text="Beneficiario" />
-                    <TableColumn fx:id="columnaDescripcion" prefWidth="360.0"
-                                 text="Descripción" />
+                    <TableColumn fx:id="columnaMonto" prefWidth="100.0" text="Monto" />
+                    <TableColumn fx:id="columnaBeneficiario" prefWidth="190.0" text="Beneficiario" />
+                    <TableColumn fx:id="columnaDescripcion" prefWidth="310.0" text="Descripción" />
                 </columns>
             </TableView>
+            <Label fx:id="estado" text="Listo." textFill="#555555" wrapText="true" />
             <HBox alignment="CENTER_LEFT" spacing="10.0">
-                <Label fx:id="estado" text="Listo." textFill="#555555"
-                       HBox.hgrow="ALWAYS" />
+                <Button fx:id="botonAnterior" text="Anterior" onAction="#anteriorPagina" />
+                <Label fx:id="etiquetaPagina" text="Sin consulta" />
+                <Button fx:id="botonSiguiente" text="Siguiente" onAction="#siguientePagina" />
+                <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="botonVerDetalle" mnemonicParsing="false"
-                        text="Ver detalle" />
+                        text="Ver detalle" onAction="#verDetalle" />
             </HBox>
         </VBox>
     </center>

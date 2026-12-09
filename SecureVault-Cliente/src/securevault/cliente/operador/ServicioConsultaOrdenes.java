@@ -2,6 +2,7 @@ package securevault.cliente.operador;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,10 +36,20 @@ public final class ServicioConsultaOrdenes {
 
     public PaginaOrdenes consultarPropias(
             SesionUsuario sesion, long folioPosterior, int limite) throws IOException {
+        return consultar(sesion, folioPosterior, limite, false);
+    }
+
+    public PaginaOrdenes consultarPendientes(
+            SesionUsuario sesion, long folioPosterior, int limite) throws IOException {
+        return consultar(sesion, folioPosterior, limite, true);
+    }
+
+    private PaginaOrdenes consultar(SesionUsuario sesion, long folioPosterior,
+            int limite, boolean soloPendientes) throws IOException {
         Objects.requireNonNull(sesion, "La sesión es obligatoria.");
-        if (!"OPERADOR".equals(sesion.getRol().getCodigoRol())) {
-            throw new IllegalArgumentException(
-                    "Se requiere una sesión de operador para consultar órdenes propias.");
+        String rolPermitido = soloPendientes ? "AUTORIZADOR" : "OPERADOR";
+        if (!rolPermitido.equals(sesion.getRol().getCodigoRol())) {
+            throw new IllegalArgumentException("La sesión no permite realizar esta consulta de órdenes.");
         }
         if (sesion.haExpirado()) {
             throw new IllegalStateException("La sesión venció. Inicia sesión de nuevo.");
@@ -53,13 +64,17 @@ public final class ServicioConsultaOrdenes {
         campos.put(CamposOrden.CAMPO_FOLIO_POSTERIOR, Long.toString(folioPosterior));
         campos.put(CamposOrden.CAMPO_LIMITE, Integer.toString(limite));
         Mensaje respuesta = conexion.enviar(new Mensaje(
-                TipoMensaje.CONSULTAR_ORDENES_PROPIAS, campos));
+                soloPendientes ? TipoMensaje.CONSULTAR_ORDENES_PENDIENTES
+                        : TipoMensaje.CONSULTAR_ORDENES_PROPIAS, campos));
         if (respuesta == null) {
             throw new IOException("No se recibió una respuesta de la consulta.");
         }
 
         try {
             if (respuesta.esError()) {
+                if (!respuesta.getCampos().keySet().equals(Collections.singleton(Mensaje.CAMPO_CODIGO_ERROR))) {
+                    throw new IOException("La respuesta de error de la consulta no es válida.");
+                }
                 CodigoError codigo = CodigoError.valueOf(leerCampo(
                         respuesta, Mensaje.CAMPO_CODIGO_ERROR));
                 throw new ExcepcionConsultaOrdenes(codigo);
@@ -78,9 +93,15 @@ public final class ServicioConsultaOrdenes {
                 String prefijo = CamposOrden.prefijoOrden(indice);
                 UsuarioId solicitante = new UsuarioId(leerNumero(
                         respuesta, prefijo + CamposOrden.CAMPO_SOLICITANTE_ID));
-                if (solicitante.getIdentificadorUsuario()
-                        != sesion.getUsuarioId().getIdentificadorUsuario()) {
-                    throw new IOException("La respuesta de órdenes no coincide con la sesión.");
+                boolean esPropia = solicitante.getIdentificadorUsuario()
+                        == sesion.getUsuarioId().getIdentificadorUsuario();
+                if (soloPendientes ? esPropia : !esPropia) {
+                    throw new IOException("La respuesta de órdenes no coincide con la consulta permitida.");
+                }
+                EstadoOrden estado = EstadoOrden.valueOf(leerCampo(
+                        respuesta, prefijo + CamposOrden.CAMPO_ESTADO));
+                if (soloPendientes && estado != EstadoOrden.PENDIENTE) {
+                    throw new IOException("La respuesta incluye una orden que ya no está pendiente.");
                 }
                 ordenes.add(new ResumenOrden(
                         new Folio(leerNumero(respuesta, prefijo + CamposOrden.CAMPO_ORDEN_ID)),
@@ -90,8 +111,7 @@ public final class ServicioConsultaOrdenes {
                                 respuesta, prefijo + CamposOrden.CAMPO_BENEFICIARIO)),
                         new Descripcion(leerCampo(
                                 respuesta, prefijo + CamposOrden.CAMPO_DESCRIPCION)),
-                        EstadoOrden.valueOf(leerCampo(
-                                respuesta, prefijo + CamposOrden.CAMPO_ESTADO)),
+                        estado,
                         leerNumero(respuesta, prefijo + CamposOrden.CAMPO_FECHA_CREACION_EPOCH_MS)));
             }
             PaginaOrdenes pagina = new PaginaOrdenes(ordenes, folioPosterior, limite);

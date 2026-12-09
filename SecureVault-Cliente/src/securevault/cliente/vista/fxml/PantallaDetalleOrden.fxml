@@ -22,7 +22,7 @@
                 <Insets top="20.0" right="24.0" bottom="14.0" left="24.0" />
             </padding>
             <Button fx:id="botonVolver" mnemonicParsing="false"
-                    text="Volver a pendientes" />
+                    text="Volver a Mis órdenes" onAction="#volver" />
             <Region HBox.hgrow="ALWAYS" />
             <Label text="Detalle de la orden" textFill="#17365d">
                 <font>
@@ -38,35 +38,35 @@
             </padding>
             <GridPane hgap="12.0" vgap="10.0">
                 <columnConstraints>
-                    <ColumnConstraints minWidth="120.0" />
-                    <ColumnConstraints hgrow="ALWAYS" />
-                    <ColumnConstraints minWidth="120.0" />
-                    <ColumnConstraints hgrow="ALWAYS" />
+                    <ColumnConstraints percentWidth="14.0" />
+                    <ColumnConstraints percentWidth="36.0" />
+                    <ColumnConstraints percentWidth="14.0" />
+                    <ColumnConstraints percentWidth="36.0" />
                 </columnConstraints>
                 <Label text="Folio:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-                <Label fx:id="valorFolio" text="—" GridPane.columnIndex="1"
+                <Label fx:id="valorFolio" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="1"
                        GridPane.rowIndex="0" />
                 <Label text="Estado:" GridPane.columnIndex="2" GridPane.rowIndex="0" />
-                <Label fx:id="valorEstado" text="—" GridPane.columnIndex="3"
+                <Label fx:id="valorEstado" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="3"
                        GridPane.rowIndex="0" />
 
                 <Label text="Solicitante:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-                <Label fx:id="valorSolicitante" text="—" GridPane.columnIndex="1"
+                <Label fx:id="valorSolicitante" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="1"
                        GridPane.rowIndex="1" />
                 <Label text="Fecha:" GridPane.columnIndex="2" GridPane.rowIndex="1" />
-                <Label fx:id="valorFecha" text="—" GridPane.columnIndex="3"
+                <Label fx:id="valorFecha" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="3"
                        GridPane.rowIndex="1" />
 
                 <Label text="Monto:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                <Label fx:id="valorMonto" text="—" GridPane.columnIndex="1"
+                <Label fx:id="valorMonto" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="1"
                        GridPane.rowIndex="2" />
                 <Label text="Beneficiario:" GridPane.columnIndex="2"
                        GridPane.rowIndex="2" />
-                <Label fx:id="valorBeneficiario" text="—" GridPane.columnIndex="3"
+                <Label fx:id="valorBeneficiario" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true" GridPane.columnIndex="3"
                        GridPane.rowIndex="2" />
 
                 <Label text="Descripción:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                <Label fx:id="valorDescripcion" text="—" wrapText="true"
+                <Label fx:id="valorDescripcion" text="—" minWidth="0.0" maxWidth="Infinity" wrapText="true"
                        GridPane.columnIndex="1" GridPane.columnSpan="3"
                        GridPane.rowIndex="3" />
             </GridPane>
@@ -78,7 +78,7 @@
             </Label>
             <TableView fx:id="tablaDocumentos" VBox.vgrow="ALWAYS">
                 <placeholder>
-                    <Label text="Esta orden no contiene documentos." />
+                    <Label text="El detalle todavía no se ha consultado." />
                 </placeholder>
                 <columns>
                     <TableColumn fx:id="columnaNombreDocumento" prefWidth="500.0"
@@ -90,12 +90,12 @@
                 </columns>
             </TableView>
             <HBox alignment="CENTER_LEFT" spacing="10.0">
-                <Label fx:id="estado" text="" textFill="#555555"
-                       HBox.hgrow="ALWAYS" />
+                <Label fx:id="estado" text="" textFill="#555555" wrapText="true"
+                       minWidth="0.0" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
                 <Button fx:id="botonVerDocumento" mnemonicParsing="false"
                         text="Ver documento" />
                 <Button fx:id="botonDescargarDocumento" mnemonicParsing="false"
-                        text="Descargar documento" />
+                        text="Descargar documento" onAction="#descargarDocumento" disable="true" />
                 <Button fx:id="botonAutorizar" disable="true"
                         mnemonicParsing="false" text="Autorizar" />
                 <Button fx:id="botonRechazar" disable="true"

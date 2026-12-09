@@ -36,6 +36,7 @@
                 <Button fx:id="botonActualizar" text="Actualizar" onAction="#actualizar" disable="true" />
                 <Button fx:id="botonAnterior" text="Anterior" onAction="#anteriorPagina" disable="true" />
                 <Button fx:id="botonSiguiente" text="Siguiente" onAction="#siguientePagina" disable="true" />
+                <Button fx:id="botonVerDetalle" text="Ver detalle" onAction="#verDetalle" disable="true" />
                 <Label fx:id="etiquetaPagina" text="Sin consulta" />
                 <Region HBox.hgrow="ALWAYS" />
                 <Button fx:id="botonCerrar" text="Cerrar" onAction="#cerrarConsulta" />

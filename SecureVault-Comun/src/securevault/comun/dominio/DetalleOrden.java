@@ -1,6 +1,9 @@
 package securevault.comun.dominio;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 
@@ -10,20 +13,25 @@ import java.util.Objects;
  */public final class DetalleOrden {
 
     private final ResumenOrden resumen;
-    private final DocumentoRespaldo documento;
+    private final List<DocumentoRespaldo> documentos;
     private final byte[] firmaSolicitante;
     private final byte[] llavePublicaSolicitanteDer;
 
     public DetalleOrden(
             ResumenOrden resumen,
-            DocumentoRespaldo documento,
+            List<DocumentoRespaldo> documentos,
             byte[] firmaSolicitante,
             byte[] llavePublicaSolicitanteDer) {
 
         this.resumen = Objects.requireNonNull(resumen,
                 "El resumen de la orden es obligatorio.");
-        this.documento = Objects.requireNonNull(documento,
-                "El documento de respaldo es obligatorio.");
+        Objects.requireNonNull(documentos,
+                "La lista de documentos de respaldo es obligatoria.");
+        if (documentos.isEmpty() || documentos.size() > 5
+                || documentos.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException(
+                    "La orden debe contener entre 1 y 5 documentos válidos.");
+        }
 
         if (firmaSolicitante == null
                 || firmaSolicitante.length < 256 || firmaSolicitante.length > 512) {
@@ -41,14 +49,16 @@ import java.util.Objects;
                 firmaSolicitante, firmaSolicitante.length);
         this.llavePublicaSolicitanteDer = Arrays.copyOf(
                 llavePublicaSolicitanteDer, llavePublicaSolicitanteDer.length);
+        this.documentos = Collections.unmodifiableList(
+                new ArrayList<>(documentos));
     }
 
     public ResumenOrden getResumen() {
         return resumen;
     }
 
-    public DocumentoRespaldo getDocumento() {
-        return documento;
+    public List<DocumentoRespaldo> getDocumentos() {
+        return documentos;
     }
 
     public byte[] getFirmaSolicitante() {

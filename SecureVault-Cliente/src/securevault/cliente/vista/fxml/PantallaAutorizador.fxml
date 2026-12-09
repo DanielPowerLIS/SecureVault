@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<BorderPane prefHeight="620.0" prefWidth="980.0"
+            xmlns="http://javafx.com/javafx/8.0.171"
+            xmlns:fx="http://javafx.com/fxml/1" fx:controller="securevault.cliente.vista.controlador.PantallaAutorizadorControlador">
+    <top>
+        <VBox spacing="8.0">
+            <padding>
+                <Insets top="20.0" right="24.0" bottom="14.0" left="24.0" />
+            </padding>
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                <Label text="Órdenes pendientes de autorización" textFill="#17365d">
+                    <font>
+                        <Font name="System Bold" size="22.0" />
+                    </font>
+                </Label>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="botonActualizar" mnemonicParsing="false"
+                        text="Actualizar" />
+                <Button fx:id="botonCerrarSesion" mnemonicParsing="false"
+                        text="Cerrar sesión" />
+            </HBox>
+            <Label text="Revisa las solicitudes antes de tomar una decisión."
+                   textFill="#555555" />
+        </VBox>
+    </top>
+    <center>
+        <VBox spacing="12.0">
+            <padding>
+                <Insets top="8.0" right="24.0" bottom="12.0" left="24.0" />
+            </padding>
+            <TableView fx:id="tablaOrdenes" VBox.vgrow="ALWAYS">
+                <placeholder>
+                    <Label text="No hay órdenes pendientes." />
+                </placeholder>
+                <columns>
+                    <TableColumn fx:id="columnaFolio" prefWidth="90.0" text="Folio" />
+                    <TableColumn fx:id="columnaFecha" prefWidth="150.0" text="Fecha" />
+                    <TableColumn fx:id="columnaMonto" prefWidth="120.0" text="Monto" />
+                    <TableColumn fx:id="columnaBeneficiario" prefWidth="190.0"
+                                 text="Beneficiario" />
+                    <TableColumn fx:id="columnaDescripcion" prefWidth="360.0"
+                                 text="Descripción" />
+                </columns>
+            </TableView>
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label fx:id="estado" text="Listo." textFill="#555555"
+                       HBox.hgrow="ALWAYS" />
+                <Button fx:id="botonVerDetalle" mnemonicParsing="false"
+                        text="Ver detalle" />
+            </HBox>
+        </VBox>
+    </center>
+</BorderPane>

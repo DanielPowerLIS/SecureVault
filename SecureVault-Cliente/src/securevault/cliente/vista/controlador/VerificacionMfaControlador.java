@@ -15,12 +15,17 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import securevault.cliente.auditor.AuditorControlador;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.operador.OperadorControlador;
+import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.SolicitudVerificacionMfaSegura;
 import securevault.comun.protocolo.TipoMensaje;
 
-/** Controla la captura virtual y el envío del código MFA por correo. */
+/**
+ *
+ * @author adair
+ */
 public final class VerificacionMfaControlador {
 
     private static final int DIGITOS_CODIGO = 6;
@@ -126,7 +131,16 @@ public final class VerificacionMfaControlador {
                     estado.setText(
                             "Sesión iniciada, pero no se pudo abrir la auditoría.");
                 }
+            } else if ("OPERADOR".equals(rolCodigo)) {
+                try {
+                    mostrarPantallaOperador(respuesta);
+                } catch (IOException excepcion) {
+                    estado.setText(
+                            "Sesión iniciada, pero no se pudo abrir el panel del operador.");
+                }
             }
+        } catch (IllegalArgumentException excepcion) {
+            estado.setText("El servidor devolvió datos de sesión incompletos o inválidos.");
         } catch (ExcepcionCifrado | IOException excepcion) {
             estado.setText(
                     "No se pudo completar la verificación.");
@@ -136,9 +150,24 @@ public final class VerificacionMfaControlador {
         }
     }
 
-    /** Devuelve la respuesta con el token para la navegación autenticada futura. */
     public Mensaje getRespuestaSesion() {
         return respuestaSesion;
+    }
+
+    private void mostrarPantallaOperador(Mensaje respuesta)
+            throws IOException {
+        SesionUsuario sesion = SesionUsuario.desdeRespuestaMfa(respuesta);
+        FXMLLoader cargador = new FXMLLoader(
+                VerificacionMfaControlador.class.getResource(
+                        "/securevault/cliente/operador/PantallaOperador.fxml"));
+        Parent vista = cargador.load();
+
+        OperadorControlador controlador = cargador.getController();
+        controlador.configurar(conexion, llavePublicaServidor, sesion);
+
+        Stage ventana = (Stage) campoCodigo.getScene().getWindow();
+        ventana.setScene(new Scene(vista));
+        ventana.setTitle("SecureVault - Operador");
     }
 
     private void mostrarPantallaAuditor(Mensaje respuesta)

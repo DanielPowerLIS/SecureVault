@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<VBox spacing="14.0" prefWidth="680.0" prefHeight="850.0"
+      xmlns="http://javafx.com/javafx/8.0.171"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="securevault.cliente.operador.NuevaOrdenControlador">
+    <padding>
+        <Insets top="24.0" right="28.0" bottom="24.0" left="28.0" />
+    </padding>
+    <children>
+        <Label text="Nueva orden">
+            <font><Font name="System Bold" size="22.0" /></font>
+        </Label>
+        <Label fx:id="archivoFirmaMostrado" wrapText="true" />
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS">
+            <content>
+                <VBox fx:id="formulario" spacing="10.0" disable="true">
+                    <padding><Insets top="4.0" right="12.0" bottom="12.0" left="4.0" /></padding>
+                    <children>
+                        <Label text="Monto" />
+                        <TextField fx:id="campoMonto" promptText="Ejemplo: 1250.50" />
+                        <Label text="Beneficiario" />
+                        <TextField fx:id="campoBeneficiario" promptText="Nombre del beneficiario" />
+                        <Label text="Descripción" />
+                        <TextArea fx:id="campoDescripcion" promptText="Detalle de la operación"
+                                  wrapText="true" prefRowCount="4" />
+                        <Label text="Documentos de respaldo: de 1 a 5, máximo 512 KiB por archivo"
+                               wrapText="true" />
+                        <ListView fx:id="listaDocumentos" prefHeight="155.0" minHeight="100.0" />
+                        <HBox spacing="10.0">
+                            <children>
+                                <Button fx:id="botonAgregarDocumentos" text="Agregar documentos"
+                                        onAction="#agregarDocumentos" />
+                                <Button fx:id="botonQuitarDocumentos" text="Quitar seleccionados"
+                                        onAction="#quitarDocumentos" disable="true" />
+                            </children>
+                        </HBox>
+                        <Label fx:id="cantidadDocumentos" text="Documentos: 0 de 5" />
+                        <Label text="Contraseña del archivo de firma" />
+                        <PasswordField fx:id="campoContrasenaFirma"
+                                       promptText="Contraseña de tu archivo .p12" />
+                    </children>
+                </VBox>
+            </content>
+        </ScrollPane>
+        <Label fx:id="estadoOrden" wrapText="true" />
+        <HBox alignment="CENTER_RIGHT" spacing="12.0">
+            <children>
+                <Button fx:id="botonCerrar" text="Cerrar" onAction="#cerrarFormulario" />
+                <Button fx:id="botonEnviar" text="Firmar y enviar" onAction="#enviarOrden" disable="true" />
+            </children>
+        </HBox>
+    </children>
+</VBox>

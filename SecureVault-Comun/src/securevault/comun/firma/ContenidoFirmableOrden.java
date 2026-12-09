@@ -11,9 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Arrays;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
 import securevault.comun.protocolo.CamposOrden;
@@ -27,6 +29,9 @@ public final class ContenidoFirmableOrden {
     private static final String FORMATO_REGISTRO =
             "SECUREVAULT-ORDEN-REGISTRO-1";
     private static final String FORMATO_REGISTRO_V2 =
+            "SECUREVAULT-ORDEN-REGISTRO-2";
+
+    private static final String FORMATO_REGISTRO_MULTIDOCUMENTO =
             "SECUREVAULT-ORDEN-REGISTRO-2";
 
     private ContenidoFirmableOrden() {
@@ -68,49 +73,37 @@ public final class ContenidoFirmableOrden {
         }
     }
 
-    /**
-     * Prepara los datos firmables de una orden con entre uno y cinco documentos.
-     * La firma incluye los metadatos y SHA-256 de cada documento, no el contenido
-     * binario directamente.
-     */
-    public static byte[] paraRegistroV2(
+    public static byte[] paraRegistroConDocumentos(
             UsuarioId solicitanteId,
             Monto monto,
             Beneficiario beneficiario,
             Descripcion descripcion,
-            List<DocumentoRespaldo> documentos) {
+            DocumentosRespaldo documentos) {
 
+        Objects.requireNonNull(documentos, "Los documentos de respaldo son obligatorios.");
+        if (documentos.getCantidad() == 1) {
+            return paraRegistro(solicitanteId, monto, beneficiario, descripcion,
+                    documentos.getDocumentos().get(0));
+        }
         Objects.requireNonNull(solicitanteId, "El solicitante es obligatorio.");
         Objects.requireNonNull(monto, "El monto es obligatorio.");
         Objects.requireNonNull(beneficiario, "El beneficiario es obligatorio.");
         Objects.requireNonNull(descripcion, "La descripción es obligatoria.");
-        Objects.requireNonNull(documentos, "La lista de documentos es obligatoria.");
-
-        if (documentos.isEmpty()
-                || documentos.size() > CamposOrden.MAXIMO_DOCUMENTOS_ORDEN) {
-            throw new IllegalArgumentException(
-                    "La orden debe incluir entre 1 y 5 documentos.");
-        }
 
         try (ByteArrayOutputStream contenido = new ByteArrayOutputStream();
              DataOutputStream salida = new DataOutputStream(contenido)) {
-
-            escribirTexto(salida, FORMATO_REGISTRO_V2);
+            escribirTexto(salida, FORMATO_REGISTRO_MULTIDOCUMENTO);
             salida.writeLong(solicitanteId.getIdentificadorUsuario());
             escribirTexto(salida, monto.getImporte().toPlainString());
             escribirTexto(salida, beneficiario.getNombreBeneficiario());
             escribirTexto(salida, descripcion.getDetalleOperacion());
-            salida.writeInt(documentos.size());
-
-            for (int indice = 0; indice < documentos.size(); indice++) {
-                DocumentoRespaldo documento = Objects.requireNonNull(
-                        documentos.get(indice), "El documento no puede ser nulo.");
-
+            salida.writeInt(documentos.getCantidad());
+            for (int indice = 0; indice < documentos.getCantidad(); indice++) {
+                DocumentoRespaldo documento = documentos.getDocumentos().get(indice);
                 salida.writeInt(indice);
                 escribirTexto(salida, documento.getNombreArchivo());
                 escribirTexto(salida, documento.getTipoMime());
                 salida.writeInt(documento.getTamanoBytes());
-
                 byte[] hashDocumento = documento.getHashArchivo();
                 try {
                     salida.writeInt(hashDocumento.length);
@@ -119,7 +112,6 @@ public final class ContenidoFirmableOrden {
                     Arrays.fill(hashDocumento, (byte) 0);
                 }
             }
-
             salida.flush();
             return contenido.toByteArray();
         } catch (IOException excepcion) {

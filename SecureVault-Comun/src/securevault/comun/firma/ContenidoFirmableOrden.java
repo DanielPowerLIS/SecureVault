@@ -8,6 +8,8 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.Arrays;
 import securevault.comun.dominio.Beneficiario;
@@ -16,6 +18,7 @@ import securevault.comun.dominio.DocumentoRespaldo;
 import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
+import securevault.comun.protocolo.CamposOrden;
 
 /**
  *
@@ -25,6 +28,8 @@ public final class ContenidoFirmableOrden {
 
     private static final String FORMATO_REGISTRO =
             "SECUREVAULT-ORDEN-REGISTRO-1";
+    private static final String FORMATO_REGISTRO_V2 =
+            "SECUREVAULT-ORDEN-REGISTRO-2";
 
     private static final String FORMATO_REGISTRO_MULTIDOCUMENTO =
             "SECUREVAULT-ORDEN-REGISTRO-2";

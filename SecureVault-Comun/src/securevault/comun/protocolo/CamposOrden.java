@@ -8,6 +8,8 @@ import securevault.comun.dominio.DocumentosRespaldo;
  */
 public final class CamposOrden {
 
+    public static final int MAXIMO_DOCUMENTOS_ORDEN = 5;
+
     public static final String CAMPO_ORDEN_ID = "ordenId";
     public static final String CAMPO_SOLICITANTE_ID = "solicitanteId";
     public static final String CAMPO_AUTORIZADOR_ID = "autorizadorId";
@@ -25,6 +27,7 @@ public final class CamposOrden {
     public static final String CAMPO_DOCUMENTO_TIPO_MIME = "documentoTipoMime";
     public static final String CAMPO_DOCUMENTO_CONTENIDO = "documentoContenido";
     public static final String CAMPO_DOCUMENTO_HASH = "documentoHash";
+    public static final String CAMPO_DOCUMENTOS_CANTIDAD = "documentosCantidad";
 
     public static final String CAMPO_LLAVE_PUBLICA = "llavePublica";
 

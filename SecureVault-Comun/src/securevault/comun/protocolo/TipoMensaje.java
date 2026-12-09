@@ -28,6 +28,9 @@ public enum TipoMensaje {
     /** Consulta de las órdenes pendientes de autorizar. */
     CONSULTAR_ORDENES_PENDIENTES,
 
+    /** Consulta individual del documento y firma de una orden accesible. */
+    CONSULTAR_DETALLE_ORDEN,
+
     /** Autorización de una orden con MFA y firma del autorizador. */
     AUTORIZAR_ORDEN,
 

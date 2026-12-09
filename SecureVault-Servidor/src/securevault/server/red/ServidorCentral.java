@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Acepta conexiones y atiende cada una en un hilo del grupo.
@@ -47,7 +48,30 @@ public final class ServidorCentral {
                 hilos.execute(new AtencionConexion(conexion, despachador, llaves));
             }
         } finally {
-            hilos.shutdown();
+            finalizarPeticiones();
         }
     }
+
+    /** Espera el trabajo activo antes de que el llamador libere sus recursos. */
+    private void finalizarPeticiones() {
+        hilos.shutdown();
+        boolean interrumpido = false;
+
+        try {
+            while (!hilos.isTerminated()) {
+                try {
+                    hilos.awaitTermination(1, TimeUnit.SECONDS);
+                } catch (InterruptedException excepcion) {
+                    // Conservamos la interrupción, pero primero terminan las peticiones.
+                    interrumpido = true;
+                }
+            }
+        } finally {
+            if (interrumpido) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
 }
+

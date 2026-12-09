@@ -13,7 +13,11 @@ import securevault.server.datos.BitacoraRepository;
 import securevault.server.datos.TokenRevocadoRepository;
 import securevault.server.datos.UsuarioRepository;
 import securevault.server.datos.LlavePublicaRepository;
+import securevault.server.datos.OrdenRepository;
 import securevault.server.red.ManejadorRegistroLlavePublica;
+import securevault.server.red.ManejadorRegistroOrden;
+import securevault.server.red.ManejadorConsultarOrdenes;
+import securevault.server.red.ManejadorConsultarDetalleOrden;
 import securevault.server.red.ManejadorCierreSesion;
 import securevault.server.red.DespachadorMensajes;
 import securevault.server.red.LlavesServidor;
@@ -24,6 +28,8 @@ import securevault.server.red.ManejadorProtegido;
 import securevault.server.red.ManejadorVerificarCodigoMfa;
 import securevault.server.red.ServidorCentral;
 import securevault.server.seguridad.ConfiguracionAutenticacion;
+import securevault.server.seguridad.ConfiguracionCifradoOrden;
+import securevault.server.seguridad.CifradorDatosOrden;
 import securevault.server.seguridad.ControlAcceso;
 import securevault.server.seguridad.DescifradorAutenticacion;
 import securevault.server.seguridad.ServicioAutenticacion;
@@ -112,50 +118,69 @@ public class SecureVaultServidor {
             return;
         }
 
-        ControlAcceso control = new ControlAcceso(tokens, bitacora);
-        DespachadorMensajes despachador = new DespachadorMensajes();
-        despachador.registrar(
-                TipoMensaje.INICIAR_SESION,
-                new ManejadorInicioSesion(
-                        autenticacion, mfaCorreo, descifrador, bitacora));
-        despachador.registrar(
-                TipoMensaje.VERIFICAR_CODIGO_MFA,
-                new ManejadorVerificarCodigoMfa(
-                        mfaCorreo, tokens, descifrador, bitacora));
-        despachador.registrar(
-                TipoMensaje.CERRAR_SESION,
-                new ManejadorCierreSesion(tokens, bitacora));
-        despachador.registrar(
-                TipoMensaje.CONSULTAR_BITACORA,
-                new ManejadorProtegido(
-                        control,
-                        new ManejadorConsultarBitacora(bitacoraRepositorio),
-                        Collections.singleton("AUDITOR")));
-        despachador.registrar(
-                TipoMensaje.EJECUTAR_AUDITORIA,
-                new ManejadorProtegido(
-                        control,
-                        new ManejadorEjecutarAuditoria(bitacora),
-                        Collections.singleton("AUDITOR")));
-        
-        despachador.registrar(
-        TipoMensaje.REGISTRAR_LLAVE_PUBLICA,
-        new ManejadorRegistroLlavePublica(
-                tokens,
-                new LlavePublicaRepository(conexionBD),
-                bitacora));
+        try (CifradorDatosOrden cifrador =
+                ConfiguracionCifradoOrden.cargarCifrador()) {
 
-        ServidorCentral servidor =
-                new ServidorCentral(PUERTO, despachador,
-                        new LlavesServidor(FirmadorHmac.desdeVariablesEntorno(), llavePrivada));
+            LlavePublicaRepository llavesPublicas =
+                    new LlavePublicaRepository(conexionBD);
+            OrdenRepository ordenes = new OrdenRepository(conexionBD, cifrador);
 
-        try {
+            ControlAcceso control = new ControlAcceso(tokens, bitacora);
+            DespachadorMensajes despachador = new DespachadorMensajes();
+            despachador.registrar(
+                    TipoMensaje.INICIAR_SESION,
+                    new ManejadorInicioSesion(
+                            autenticacion, mfaCorreo, descifrador, bitacora));
+            despachador.registrar(
+                    TipoMensaje.VERIFICAR_CODIGO_MFA,
+                    new ManejadorVerificarCodigoMfa(
+                            mfaCorreo, tokens, descifrador, bitacora));
+            despachador.registrar(
+                    TipoMensaje.CERRAR_SESION,
+                    new ManejadorCierreSesion(tokens, bitacora));
+            despachador.registrar(
+                    TipoMensaje.CONSULTAR_BITACORA,
+                    new ManejadorProtegido(
+                            control,
+                            new ManejadorConsultarBitacora(bitacoraRepositorio),
+                            Collections.singleton("AUDITOR")));
+            despachador.registrar(
+                    TipoMensaje.EJECUTAR_AUDITORIA,
+                    new ManejadorProtegido(
+                            control,
+                            new ManejadorEjecutarAuditoria(bitacora),
+                            Collections.singleton("AUDITOR")));
+
+            despachador.registrar(
+                    TipoMensaje.REGISTRAR_LLAVE_PUBLICA,
+                    new ManejadorRegistroLlavePublica(tokens, llavesPublicas, bitacora));
+            despachador.registrar(
+                    TipoMensaje.REGISTRAR_ORDEN,
+                    new ManejadorRegistroOrden(tokens, llavesPublicas, ordenes, bitacora));
+
+            despachador.registrar(
+                    TipoMensaje.CONSULTAR_ORDENES_PROPIAS,
+                    new ManejadorConsultarOrdenes(tokens, ordenes, bitacora,
+                            TipoMensaje.CONSULTAR_ORDENES_PROPIAS));
+            despachador.registrar(
+                    TipoMensaje.CONSULTAR_ORDENES_PENDIENTES,
+                    new ManejadorConsultarOrdenes(tokens, ordenes, bitacora,
+                            TipoMensaje.CONSULTAR_ORDENES_PENDIENTES));
+
+            despachador.registrar(
+                    TipoMensaje.CONSULTAR_DETALLE_ORDEN,
+                    new ManejadorConsultarDetalleOrden(tokens, ordenes, bitacora));
+
+            ServidorCentral servidor =
+                    new ServidorCentral(PUERTO, despachador,
+                            new LlavesServidor(FirmadorHmac.desdeVariablesEntorno(), llavePrivada));
+
             servidor.iniciar();
-        } catch (IOException excepcion) {
+
+        } catch (IOException | RuntimeException excepcion) {
             REGISTRO.log(
                     Level.SEVERE,
-                    "El servidor central no pudo abrir el puerto "
-                    + "o dejó de aceptar conexiones.",
+                    "No se pudo preparar o ejecutar el servidor central.",
                     excepcion);
         }
     }

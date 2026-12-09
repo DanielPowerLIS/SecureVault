@@ -3,10 +3,12 @@ package securevault.server.red;
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,12 +42,11 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
     private static final Logger REGISTRO =
             Logger.getLogger(ManejadorRegistroOrden.class.getName());
 
-    private static final Set<String> CAMPOS_REGISTRO = Collections.unmodifiableSet(
+    private static final Set<String> CAMPOS_REGISTRO_BASE = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList(Mensaje.CAMPO_TOKEN,
                     CamposOrden.CAMPO_MONTO, CamposOrden.CAMPO_BENEFICIARIO,
                     CamposOrden.CAMPO_DESCRIPCION, CamposOrden.CAMPO_FIRMA_SOLICITANTE,
-                    CamposOrden.CAMPO_DOCUMENTO_NOMBRE, CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME,
-                    CamposOrden.CAMPO_DOCUMENTO_CONTENIDO)));
+                    CamposOrden.CAMPO_DOCUMENTOS_CANTIDAD)));
 
     private final ServicioTokenHmac tokens;
     private final LlavePublicaRepository llavesPublicas;
@@ -113,7 +114,16 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
             return Mensaje.crearError(CodigoError.PERMISO_DENEGADO);
         }
         if (peticion.getTipo() != TipoMensaje.REGISTRAR_ORDEN
-                || !peticion.getCampos().keySet().equals(CAMPOS_REGISTRO)) {
+                || !peticion.getCampos().keySet().containsAll(CAMPOS_REGISTRO_BASE)) {
+            return Mensaje.crearError(CodigoError.MENSAJE_INVALIDO);
+        }
+
+        int cantidadDocumentos = Integer.parseInt(
+                peticion.getCampo(CamposOrden.CAMPO_DOCUMENTOS_CANTIDAD));
+        if (cantidadDocumentos < 1
+                || cantidadDocumentos > CamposOrden.MAXIMO_DOCUMENTOS_ORDEN
+                || !peticion.getCampos().keySet().equals(
+                        camposRegistroEsperados(cantidadDocumentos))) {
             return Mensaje.crearError(CodigoError.MENSAJE_INVALIDO);
         }
 
@@ -125,27 +135,38 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
                 peticion.getCampo(CamposOrden.CAMPO_DESCRIPCION));
 
         byte[] firma = null;
-        byte[] contenidoDocumento = null;
+        List<DocumentoRespaldo> documentos = new ArrayList<>();
         try {
             firma = decodificarBytes(
                     peticion.getCampo(CamposOrden.CAMPO_FIRMA_SOLICITANTE), 256, 512);
-            contenidoDocumento = decodificarBytes(
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_CONTENIDO),
-                    1, DocumentoRespaldo.TAMANO_MAXIMO_BYTES);
-
-            DocumentoRespaldo documento = new DocumentoRespaldo(
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_NOMBRE),
-                    peticion.getCampo(CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME),
-                    contenidoDocumento);
+            for (int indice = 0; indice < cantidadDocumentos; indice++) {
+                byte[] contenidoDocumento = decodificarBytes(
+                        peticion.getCampo(CamposOrden.campoDocumentoContenido(indice)),
+                        1, DocumentoRespaldo.TAMANO_MAXIMO_BYTES);
+                try {
+                    documentos.add(new DocumentoRespaldo(
+                            peticion.getCampo(CamposOrden.campoDocumentoNombre(indice)),
+                            peticion.getCampo(CamposOrden.campoDocumentoTipoMime(indice)),
+                            contenidoDocumento));
+                } finally {
+                    Arrays.fill(contenidoDocumento, (byte) 0);
+                }
+            }
 
             Optional<byte[]> llavePublica = llavesPublicas.buscarPorUsuarioId(
                     solicitanteId.getIdentificadorUsuario());
             if (!llavePublica.isPresent()) {
                 return Mensaje.crearError(CodigoError.LLAVE_PUBLICA_NO_REGISTRADA);
             }
-            if (!verificador.verificarRegistro(solicitanteId, monto, beneficiario,
-                    descripcion, documento, llavePublica.get(), firma)) {
-                return Mensaje.crearError(CodigoError.FIRMA_INVALIDA);
+            byte[] llavePublicaDer = llavePublica.get();
+            try {
+                if (!verificador.verificarRegistroV2(solicitanteId, monto,
+                        beneficiario, descripcion, documentos,
+                        llavePublicaDer, firma)) {
+                    return Mensaje.crearError(CodigoError.FIRMA_INVALIDA);
+                }
+            } finally {
+                Arrays.fill(llavePublicaDer, (byte) 0);
             }
 
             if (!registrarEvento(token.getUsuarioId(), "VALIDADO",
@@ -154,7 +175,7 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
             }
 
             Folio folio = ordenes.registrar(solicitanteId, monto, beneficiario,
-                    descripcion, documento, firma);
+                    descripcion, documentos, firma);
 
             Map<String, String> campos = new LinkedHashMap<>();
             campos.put(CamposOrden.CAMPO_ORDEN_ID, folio.toString());
@@ -164,10 +185,17 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
             if (firma != null) {
                 Arrays.fill(firma, (byte) 0);
             }
-            if (contenidoDocumento != null) {
-                Arrays.fill(contenidoDocumento, (byte) 0);
-            }
         }
+    }
+
+    private static Set<String> camposRegistroEsperados(int cantidadDocumentos) {
+        Set<String> esperados = new HashSet<>(CAMPOS_REGISTRO_BASE);
+        for (int indice = 0; indice < cantidadDocumentos; indice++) {
+            esperados.add(CamposOrden.campoDocumentoNombre(indice));
+            esperados.add(CamposOrden.campoDocumentoTipoMime(indice));
+            esperados.add(CamposOrden.campoDocumentoContenido(indice));
+        }
+        return esperados;
     }
 
     private static byte[] decodificarBytes(

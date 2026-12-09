@@ -7,6 +7,7 @@ import java.security.SignatureException;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
+import java.util.List;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
@@ -48,6 +49,44 @@ public final class VerificadorFirmaOrden {
 
         byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistro(
                 solicitanteId, monto, beneficiario, descripcion, documento);
+
+        try {
+            Signature verificador = Signature.getInstance(ALGORITMO_FIRMA);
+            verificador.initVerify(llavePublica);
+            verificador.update(contenidoFirmable);
+
+            try {
+                return verificador.verify(firmaSolicitante);
+            } catch (SignatureException firmaInvalida) {
+                return false;
+            }
+        } finally {
+            Arrays.fill(contenidoFirmable, (byte) 0);
+        }
+    }
+
+    public boolean verificarRegistroV2(
+            UsuarioId solicitanteId,
+            Monto monto,
+            Beneficiario beneficiario,
+            Descripcion descripcion,
+            List<DocumentoRespaldo> documentos,
+            byte[] llavePublicaDer,
+            byte[] firmaSolicitante) throws GeneralSecurityException {
+
+        if (firmaSolicitante == null || firmaSolicitante.length == 0
+                || firmaSolicitante.length > MAXIMO_FIRMA_BYTES) {
+            return false;
+        }
+
+        RSAPublicKey llavePublica = cargarLlavePublica(llavePublicaDer);
+        int tamanoFirmaEsperado = (llavePublica.getModulus().bitLength() + 7) / 8;
+        if (firmaSolicitante.length != tamanoFirmaEsperado) {
+            return false;
+        }
+
+        byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistroV2(
+                solicitanteId, monto, beneficiario, descripcion, documentos);
 
         try {
             Signature verificador = Signature.getInstance(ALGORITMO_FIRMA);

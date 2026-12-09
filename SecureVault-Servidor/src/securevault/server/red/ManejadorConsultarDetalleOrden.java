@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -115,7 +116,7 @@ public final class ManejadorConsultarDetalleOrden implements ManejadorMensaje {
 
     private static Mensaje crearRespuesta(DetalleOrden detalle) {
         ResumenOrden resumen = detalle.getResumen();
-        DocumentoRespaldo documento = detalle.getDocumento();
+        List<DocumentoRespaldo> documentos = detalle.getDocumentos();
         Map<String, String> campos = new LinkedHashMap<>();
         campos.put(CamposOrden.CAMPO_ORDEN_ID, resumen.getFolio().toString());
         campos.put(CamposOrden.CAMPO_SOLICITANTE_ID, resumen.getSolicitanteId().toString());
@@ -125,11 +126,19 @@ public final class ManejadorConsultarDetalleOrden implements ManejadorMensaje {
         campos.put(CamposOrden.CAMPO_ESTADO, resumen.getEstado().name());
         campos.put(CamposOrden.CAMPO_FECHA_CREACION_EPOCH_MS,
                 Long.toString(resumen.getFechaCreacionEpochMs()));
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_NOMBRE, documento.getNombreArchivo());
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME, documento.getTipoMime());
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_CONTENIDO,
-                codificarBytes(documento.getContenidoArchivo()));
-        campos.put(CamposOrden.CAMPO_DOCUMENTO_HASH, codificarBytes(documento.getHashArchivo()));
+        campos.put(CamposOrden.CAMPO_DOCUMENTOS_CANTIDAD,
+                Integer.toString(documentos.size()));
+        for (int indice = 0; indice < documentos.size(); indice++) {
+            DocumentoRespaldo documento = documentos.get(indice);
+            campos.put(CamposOrden.campoDocumentoNombre(indice),
+                    documento.getNombreArchivo());
+            campos.put(CamposOrden.campoDocumentoTipoMime(indice),
+                    documento.getTipoMime());
+            campos.put(CamposOrden.campoDocumentoContenido(indice),
+                    codificarBytes(documento.getContenidoArchivo()));
+            campos.put(CamposOrden.campoDocumentoHash(indice),
+                    codificarBytes(documento.getHashArchivo()));
+        }
         campos.put(CamposOrden.CAMPO_FIRMA_SOLICITANTE,
                 codificarBytes(detalle.getFirmaSolicitante()));
         campos.put(CamposOrden.CAMPO_LLAVE_PUBLICA,

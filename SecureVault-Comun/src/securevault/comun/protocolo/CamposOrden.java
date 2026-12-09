@@ -24,6 +24,19 @@ public final class CamposOrden {
 
     public static final String CAMPO_LLAVE_PUBLICA = "llavePublica";
 
+    public static final String CAMPO_FOLIO_POSTERIOR = "folioPosterior";
+    public static final String CAMPO_LIMITE = "limite";
+    public static final String CAMPO_CANTIDAD = "cantidad";
+    public static final String CAMPO_SIGUIENTE_FOLIO = "siguienteFolio";
+    public static final String CAMPO_FECHA_CREACION_EPOCH_MS = "fechaCreacionEpochMs";
+
+    public static String prefijoOrden(int indice) {
+        if (indice < 0) {
+            throw new IllegalArgumentException("El índice de la orden no puede ser negativo.");
+        }
+        return "orden." + indice + ".";
+    }
+
     private CamposOrden() {
     }
 }

@@ -21,7 +21,17 @@ public enum CodigoError {
 
     /** El token es válido, pero el rol no permite la operación. */
     PERMISO_DENEGADO,
+    
+    LLAVE_PUBLICA_NO_REGISTRADA,
+    
+    FIRMA_INVALIDA,
 
     /** Falla inesperada del servidor al atender la petición. */
-    ERROR_INTERNO
+    ERROR_INTERNO,
+
+    /** La orden no existe o queda fuera del acceso de esta consulta. */
+    ORDEN_NO_DISPONIBLE,
+
+    /** No se pudo comprobar el cifrado, hash o firma del detalle almacenado. */
+    INTEGRIDAD_ORDEN_INVALIDA
 }

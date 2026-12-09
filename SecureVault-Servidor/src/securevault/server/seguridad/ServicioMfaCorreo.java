@@ -184,6 +184,24 @@ public final class ServicioMfaCorreo {
         }
     }
 
+    public void enviarCodigoDecision(long usuarioId, char[] codigo) throws SQLException, IOException {
+        try {
+            if (usuarioId <= 0 || codigo == null || !esCodigoValido(codigo)) {
+                throw new IllegalArgumentException("El usuario y el código de decisión deben ser válidos.");
+            }
+            Optional<String> correo = usuarios.buscarCorreoVerificadoPorUsuarioId(usuarioId);
+            if (!correo.isPresent()) {
+                throw new SQLException("El usuario no tiene un correo verificado disponible.");
+            }
+            enviarCorreo(correo.get(), codigo, "Código de decisión SecureVault",
+                    "Tu código para autorizar o rechazar una orden es: ");
+        } finally {
+            if (codigo != null) {
+                Arrays.fill(codigo, '\0');
+            }
+        }
+    }
+
     private char[] generarCodigo() {
         int numero = aleatorio.nextInt(RANGO_CODIGO);
         char[] codigo = new char[DIGITOS_CODIGO];
@@ -228,6 +246,12 @@ public final class ServicioMfaCorreo {
     }
 
     private void enviarCorreo(String correo, char[] codigo) throws IOException {
+        enviarCorreo(correo, codigo, "Código de verificación SecureVault",
+                "Tu código de verificación es: ");
+    }
+
+    private void enviarCorreo(String correo, char[] codigo, String asunto,
+            String descripcionCodigo) throws IOException {
         final String usuarioSmtp = requerido("smtp.username");
         final String contrasenaSmtp = requerido("smtp.password");
 
@@ -255,10 +279,9 @@ public final class ServicioMfaCorreo {
             mensaje.setRecipients(
                     Message.RecipientType.TO,
                     InternetAddress.parse(correo, false));
-            mensaje.setSubject("Código de verificación SecureVault", "UTF-8");
+            mensaje.setSubject(asunto, "UTF-8");
             mensaje.setText(
-                    "Tu código de verificación es: "
-                    + new String(codigo)
+                    descripcionCodigo + new String(codigo)
                     + "\nVence en tres minutos.",
                     "UTF-8");
             Transport.send(mensaje);

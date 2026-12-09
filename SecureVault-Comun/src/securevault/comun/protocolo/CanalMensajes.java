@@ -16,7 +16,7 @@ import java.util.Objects;
 public final class CanalMensajes {
 
     /** Tamaño máximo en bytes del contenido de una trama. */
-    public static final int TAMANO_MAXIMO_TRAMA = 1024 * 1024;
+    public static final int TAMANO_MAXIMO_TRAMA = 4 * 1024 * 1024;
 
     private static final String MENSAJE_ENTRADA_NULA = "El flujo de entrada es obligatorio";
     private static final String MENSAJE_SALIDA_NULA = "El flujo de salida es obligatorio";

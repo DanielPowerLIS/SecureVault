@@ -65,6 +65,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     private SesionUsuario sesion;
     private Folio folio;
     private DetalleOrden detalle;
+    private boolean soloPendientes;
     private boolean consultaIniciada;
     private boolean consultaEnCurso;
     private boolean descargaEnCurso;
@@ -93,12 +94,24 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     }
 
     public void configurar(ConexionServidor conexion, SesionUsuario sesion, Folio folio) {
+        configurarConsulta(conexion, sesion, folio, false);
+    }
+
+    public void configurarPendiente(ConexionServidor conexion, SesionUsuario sesion, Folio folio) {
+        configurarConsulta(conexion, sesion, folio, true);
+    }
+
+    private void configurarConsulta(ConexionServidor conexion, SesionUsuario sesion,
+            Folio folio, boolean soloPendientes) {
         this.conexion = Objects.requireNonNull(conexion);
         this.sesion = Objects.requireNonNull(sesion);
         this.folio = Objects.requireNonNull(folio);
-        if (!"OPERADOR".equals(sesion.getRol().getCodigoRol())) {
-            throw new IllegalArgumentException("Se requiere una sesión de operador.");
+        String rolPermitido = soloPendientes ? "AUTORIZADOR" : "OPERADOR";
+        if (!rolPermitido.equals(sesion.getRol().getCodigoRol())) {
+            throw new IllegalArgumentException("La sesión no permite esta consulta de detalle.");
         }
+        this.soloPendientes = soloPendientes;
+        botonVolver.setText(soloPendientes ? "Volver a pendientes" : "Volver a Mis órdenes");
         borrarDetalle();
         sesionRechazada = sesion.haExpirado();
         estado.setText(sesionRechazada
@@ -135,7 +148,9 @@ public class PantallaDetalleOrdenControlador implements Initializable {
         Task<DetalleOrden> consulta = new Task<DetalleOrden>() {
             @Override
             protected DetalleOrden call() throws IOException {
-                return new ServicioConsultaDetalleOrden(conexion).consultarPropio(sesion, folio);
+                ServicioConsultaDetalleOrden servicio = new ServicioConsultaDetalleOrden(conexion);
+                return soloPendientes ? servicio.consultarPendiente(sesion, folio)
+                        : servicio.consultarPropio(sesion, folio);
             }
         };
         consulta.setOnSucceeded(evento -> {
@@ -147,8 +162,8 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             ResumenOrden resumen = detalle.getResumen();
             valorFolio.setText(resumen.getFolio().toString());
             valorEstado.setText(resumen.getEstado().name());
-            valorSolicitante.setText(sesion.getNombreUsuario()
-                    + " (" + resumen.getSolicitanteId() + ")");
+            valorSolicitante.setText(soloPendientes ? "Usuario " + resumen.getSolicitanteId()
+                    : sesion.getNombreUsuario() + " (" + resumen.getSolicitanteId() + ")");
             valorFecha.setText(FORMATO_FECHA.format(
                     Instant.ofEpochMilli(resumen.getFechaCreacionEpochMs())));
             valorMonto.setText(resumen.getMonto().toString());
@@ -180,7 +195,9 @@ public class PantallaDetalleOrdenControlador implements Initializable {
                 sesionRechazada = true;
                 estado.setText("La sesión venció. Inicia sesión de nuevo.");
             } else {
-                estado.setText("No se pudo obtener un detalle válido. Vuelve a Mis órdenes para intentarlo de nuevo.");
+                estado.setText("No se pudo obtener un detalle válido. "
+                        + (soloPendientes ? "Vuelve a pendientes" : "Vuelve a Mis órdenes")
+                        + " para intentarlo de nuevo.");
             }
             actualizarControles();
         });

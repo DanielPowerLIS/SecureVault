@@ -45,11 +45,20 @@ public final class ServicioConsultaDetalleOrden {
     }
 
     public DetalleOrden consultarPropio(SesionUsuario sesion, Folio folio) throws IOException {
+        return consultar(sesion, folio, false);
+    }
+
+    public DetalleOrden consultarPendiente(SesionUsuario sesion, Folio folio) throws IOException {
+        return consultar(sesion, folio, true);
+    }
+
+    private DetalleOrden consultar(SesionUsuario sesion, Folio folio, boolean soloPendientes)
+            throws IOException {
         Objects.requireNonNull(sesion, "La sesión es obligatoria.");
         Objects.requireNonNull(folio, "El folio es obligatorio.");
-        if (!"OPERADOR".equals(sesion.getRol().getCodigoRol())) {
-            throw new IllegalArgumentException(
-                    "Se requiere una sesión de operador para consultar el detalle propio.");
+        String rolPermitido = soloPendientes ? "AUTORIZADOR" : "OPERADOR";
+        if (!rolPermitido.equals(sesion.getRol().getCodigoRol())) {
+            throw new IllegalArgumentException("La sesión no permite realizar esta consulta de detalle.");
         }
         if (sesion.haExpirado()) {
             throw new IllegalStateException("La sesión venció. Inicia sesión de nuevo.");
@@ -73,14 +82,15 @@ public final class ServicioConsultaDetalleOrden {
             if (respuesta.getTipo() != TipoMensaje.RESPUESTA_EXITOSA) {
                 throw new IOException("El servidor devolvió un tipo de respuesta inesperado.");
             }
-            return leerDetalle(respuesta, sesion, folio);
+            return leerDetalle(respuesta, sesion, folio, soloPendientes);
         } catch (IllegalArgumentException | GeneralSecurityException excepcion) {
             throw new IOException("El detalle recibido contiene datos inválidos o una firma no verificable.",
                     excepcion);
         }
     }
 
-    private static DetalleOrden leerDetalle(Mensaje respuesta, SesionUsuario sesion, Folio folio)
+    private static DetalleOrden leerDetalle(Mensaje respuesta, SesionUsuario sesion,
+            Folio folio, boolean soloPendientes)
             throws IOException, GeneralSecurityException {
         boolean numerados = respuesta.tieneCampo(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS);
         int cantidad = 1;
@@ -94,15 +104,21 @@ public final class ServicioConsultaDetalleOrden {
         validarCampos(respuesta, cantidad, numerados);
         UsuarioId solicitante = new UsuarioId(leerNumero(respuesta, CamposOrden.CAMPO_SOLICITANTE_ID));
         Folio folioRecibido = new Folio(leerNumero(respuesta, CamposOrden.CAMPO_ORDEN_ID));
-        if (solicitante.getIdentificadorUsuario() != sesion.getUsuarioId().getIdentificadorUsuario()
+        boolean esPropia = solicitante.getIdentificadorUsuario()
+                == sesion.getUsuarioId().getIdentificadorUsuario();
+        if ((soloPendientes ? esPropia : !esPropia)
                 || folioRecibido.getNumeroFolio() != folio.getNumeroFolio()) {
-            throw new IOException("El detalle recibido no corresponde a la orden propia solicitada.");
+            throw new IOException("El detalle recibido no corresponde a la consulta permitida.");
+        }
+        EstadoOrden estado = EstadoOrden.valueOf(leerCampo(respuesta, CamposOrden.CAMPO_ESTADO));
+        if (soloPendientes && estado != EstadoOrden.PENDIENTE) {
+            throw new IOException("La orden recibida ya no está pendiente.");
         }
         ResumenOrden resumen = new ResumenOrden(folioRecibido, solicitante,
                 new Monto(leerCampo(respuesta, CamposOrden.CAMPO_MONTO)),
                 new Beneficiario(leerCampo(respuesta, CamposOrden.CAMPO_BENEFICIARIO)),
                 new Descripcion(leerCampo(respuesta, CamposOrden.CAMPO_DESCRIPCION)),
-                EstadoOrden.valueOf(leerCampo(respuesta, CamposOrden.CAMPO_ESTADO)),
+                estado,
                 leerNumero(respuesta, CamposOrden.CAMPO_FECHA_CREACION_EPOCH_MS));
         List<DocumentoRespaldo> documentos = new ArrayList<>();
         for (int indice = 0; indice < cantidad; indice++) {

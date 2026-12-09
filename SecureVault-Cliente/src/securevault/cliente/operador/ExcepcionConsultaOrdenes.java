@@ -28,7 +28,11 @@ public final class ExcepcionConsultaOrdenes extends IOException {
             case TOKEN_INVALIDO:
                 return "La sesión ya no es válida. Inicia sesión de nuevo.";
             case PERMISO_DENEGADO:
-                return "Tu sesión no permite consultar órdenes propias.";
+                return "Tu sesión no permite realizar esta consulta de órdenes.";
+            case ORDEN_NO_DISPONIBLE:
+                return "La orden ya no está disponible para esta consulta. Actualiza la lista.";
+            case INTEGRIDAD_ORDEN_INVALIDA:
+                return "No se pudo verificar la integridad o la firma de la orden.";
             case TIPO_NO_SOPORTADO:
                 return "El servidor todavía no atiende esta consulta.";
             default:

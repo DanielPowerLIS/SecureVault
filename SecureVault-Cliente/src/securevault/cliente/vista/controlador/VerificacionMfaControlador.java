@@ -138,6 +138,12 @@ public final class VerificacionMfaControlador {
                     estado.setText(
                             "Sesión iniciada, pero no se pudo abrir el panel del operador.");
                 }
+            } else if ("AUTORIZADOR".equals(rolCodigo)) {
+                try {
+                    mostrarPantallaAutorizador(respuesta);
+                } catch (IOException excepcion) {
+                    estado.setText("Sesión iniciada, pero no se pudo abrir el panel del autorizador.");
+                }
             }
         } catch (IllegalArgumentException excepcion) {
             estado.setText("El servidor devolvió datos de sesión incompletos o inválidos.");
@@ -168,6 +174,21 @@ public final class VerificacionMfaControlador {
         Stage ventana = (Stage) campoCodigo.getScene().getWindow();
         ventana.setScene(new Scene(vista));
         ventana.setTitle("SecureVault - Operador");
+    }
+
+    private void mostrarPantallaAutorizador(Mensaje respuesta) throws IOException {
+        SesionUsuario sesion = SesionUsuario.desdeRespuestaMfa(respuesta);
+        FXMLLoader cargador = new FXMLLoader(VerificacionMfaControlador.class.getResource(
+                "/securevault/cliente/vista/fxml/PantallaAutorizador.fxml"));
+        Parent vista = cargador.load();
+        PantallaAutorizadorControlador controlador = cargador.getController();
+        controlador.configurar(conexion, llavePublicaServidor, sesion);
+        Stage ventana = (Stage) campoCodigo.getScene().getWindow();
+        ventana.setScene(new Scene(vista));
+        ventana.setTitle("SecureVault - Autorizador");
+        ventana.sizeToScene();
+        controlador.configurarVentana(ventana);
+        controlador.iniciarConsulta();
     }
 
     private void mostrarPantallaAuditor(Mensaje respuesta)

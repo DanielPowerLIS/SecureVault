@@ -19,7 +19,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -130,7 +129,7 @@ public final class PruebaPersistenciaOrdenesMySQL {
 
                     OrdenRepository ordenes = new OrdenRepository(conexionPrueba, cifrador);
                     Folio folio = ordenes.registrar(solicitanteId, monto, beneficiario,
-                            descripcion, Collections.singletonList(documento), firma);
+                            descripcion, documento, firma);
                     numeroFolio = folio.getNumeroFolio();
                     comprobar("Orden y documento insertados dentro de la transacción de prueba",
                             numeroFolio > 0 && puente.commitsInterceptados == 1
@@ -149,11 +148,9 @@ public final class PruebaPersistenciaOrdenesMySQL {
                             pendientes.size() == 1 && pendientes.get(0).getFolio().getNumeroFolio() == numeroFolio);
 
                     DetalleOrden detalle = ordenes.buscarDetallePropio(solicitanteId, folio).get();
-                    DocumentoRespaldo documentoRecuperado = detalle.getDocumentos().get(0);
                     comprobar("Documento recuperado, hash y firma verificados",
-                            detalle.getDocumentos().size() == 1
-                            && Arrays.equals(documento.getContenidoArchivo(), documentoRecuperado.getContenidoArchivo())
-                            && Arrays.equals(documento.getHashArchivo(), documentoRecuperado.getHashArchivo())
+                            Arrays.equals(documento.getContenidoArchivo(), detalle.getDocumento().getContenidoArchivo())
+                            && Arrays.equals(documento.getHashArchivo(), detalle.getDocumento().getHashArchivo())
                             && Arrays.equals(firma, detalle.getFirmaSolicitante()));
                     comprobar("Filtro del detalle pendiente permite otra identidad",
                             ordenes.buscarDetallePendiente(new UsuarioId(otroUsuario), folio).isPresent());

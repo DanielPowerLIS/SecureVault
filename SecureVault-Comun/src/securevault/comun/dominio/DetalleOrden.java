@@ -1,6 +1,7 @@
 package securevault.comun.dominio;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Objects;
 
 
@@ -10,7 +11,7 @@ import java.util.Objects;
  */public final class DetalleOrden {
 
     private final ResumenOrden resumen;
-    private final DocumentoRespaldo documento;
+    private final DocumentosRespaldo documentos;
     private final byte[] firmaSolicitante;
     private final byte[] llavePublicaSolicitanteDer;
 
@@ -20,10 +21,23 @@ import java.util.Objects;
             byte[] firmaSolicitante,
             byte[] llavePublicaSolicitanteDer) {
 
+        this(resumen, new DocumentosRespaldo(Collections.singletonList(documento)),
+                firmaSolicitante, llavePublicaSolicitanteDer);
+    }
+
+    public static DetalleOrden conDocumentos(ResumenOrden resumen,
+            DocumentosRespaldo documentos, byte[] firmaSolicitante,
+            byte[] llavePublicaSolicitanteDer) {
+        return new DetalleOrden(resumen, documentos, firmaSolicitante, llavePublicaSolicitanteDer);
+    }
+
+    private DetalleOrden(ResumenOrden resumen, DocumentosRespaldo documentos,
+            byte[] firmaSolicitante, byte[] llavePublicaSolicitanteDer) {
+
         this.resumen = Objects.requireNonNull(resumen,
                 "El resumen de la orden es obligatorio.");
-        this.documento = Objects.requireNonNull(documento,
-                "El documento de respaldo es obligatorio.");
+        this.documentos = Objects.requireNonNull(documentos,
+                "Los documentos de respaldo son obligatorios.");
 
         if (firmaSolicitante == null
                 || firmaSolicitante.length < 256 || firmaSolicitante.length > 512) {
@@ -48,7 +62,14 @@ import java.util.Objects;
     }
 
     public DocumentoRespaldo getDocumento() {
-        return documento;
+        if (documentos.getCantidad() != 1) {
+            throw new IllegalStateException("La orden contiene varios documentos. Consulta la colección completa.");
+        }
+        return documentos.getDocumentos().get(0);
+    }
+
+    public DocumentosRespaldo getDocumentos() {
+        return documentos;
     }
 
     public byte[] getFirmaSolicitante() {

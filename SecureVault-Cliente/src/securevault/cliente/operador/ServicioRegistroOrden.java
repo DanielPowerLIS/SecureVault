@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,6 +17,7 @@ import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.Monto;
 import securevault.comun.protocolo.CamposOrden;
@@ -37,44 +39,65 @@ public final class ServicioRegistroOrden {
     }
 
     public Mensaje registrar(
-            SesionUsuario sesion,
-            Path archivoFirma,
-            char[] contrasenaArchivo,
-            Monto monto,
-            Beneficiario beneficiario,
-            Descripcion descripcion,
+            SesionUsuario sesion, Path archivoFirma, char[] contrasenaArchivo,
+            Monto monto, Beneficiario beneficiario, Descripcion descripcion,
             DocumentoRespaldo documento) throws IOException, GeneralSecurityException {
+        try {
+            return registrarInterno(sesion, archivoFirma, contrasenaArchivo, monto,
+                    beneficiario, descripcion,
+                    new DocumentosRespaldo(Collections.singletonList(documento)), false);
+        } finally {
+            if (contrasenaArchivo != null) {
+                Arrays.fill(contrasenaArchivo, '\0');
+            }
+        }
+    }
 
+    public Mensaje registrarConDocumentos(
+            SesionUsuario sesion, Path archivoFirma, char[] contrasenaArchivo,
+            Monto monto, Beneficiario beneficiario, Descripcion descripcion,
+            DocumentosRespaldo documentos) throws IOException, GeneralSecurityException {
+        return registrarInterno(sesion, archivoFirma, contrasenaArchivo,
+                monto, beneficiario, descripcion, documentos, true);
+    }
+
+    private Mensaje registrarInterno(
+            SesionUsuario sesion, Path archivoFirma, char[] contrasenaArchivo,
+            Monto monto, Beneficiario beneficiario, Descripcion descripcion,
+            DocumentosRespaldo documentos, boolean usarCamposNumerados)
+            throws IOException, GeneralSecurityException {
         byte[] firmaSolicitante = null;
-        byte[] contenidoDocumento = null;
         try {
             validarSesion(sesion);
             Objects.requireNonNull(archivoFirma, "El archivo de firma es obligatorio.");
             Objects.requireNonNull(monto, "El monto es obligatorio.");
             Objects.requireNonNull(beneficiario, "El beneficiario es obligatorio.");
             Objects.requireNonNull(descripcion, "La descripción es obligatoria.");
-            Objects.requireNonNull(documento, "El documento de respaldo es obligatorio.");
+            Objects.requireNonNull(documentos, "Los documentos de respaldo son obligatorios.");
 
             KeyPair llavesUsuario = new AlmacenLlavesUsuario()
                     .cargar(archivoFirma, contrasenaArchivo);
-            firmaSolicitante = new FirmadorOrden().firmarRegistro(
+            firmaSolicitante = new FirmadorOrden().firmarRegistroConDocumentos(
                     sesion.getUsuarioId(), monto, beneficiario, descripcion,
-                    documento, llavesUsuario.getPrivate());
-            contenidoDocumento = documento.getContenidoArchivo();
+                    documentos, llavesUsuario.getPrivate());
 
             Map<String, String> campos = new LinkedHashMap<>();
             campos.put(Mensaje.CAMPO_TOKEN, sesion.getTokenSesion());
             campos.put(CamposOrden.CAMPO_MONTO, monto.toString());
-            campos.put(CamposOrden.CAMPO_BENEFICIARIO,
-                    beneficiario.getNombreBeneficiario());
-            campos.put(CamposOrden.CAMPO_DESCRIPCION,
-                    descripcion.getDetalleOperacion());
+            campos.put(CamposOrden.CAMPO_BENEFICIARIO, beneficiario.getNombreBeneficiario());
+            campos.put(CamposOrden.CAMPO_DESCRIPCION, descripcion.getDetalleOperacion());
             campos.put(CamposOrden.CAMPO_FIRMA_SOLICITANTE,
                     Base64.getEncoder().encodeToString(firmaSolicitante));
-            campos.put(CamposOrden.CAMPO_DOCUMENTO_NOMBRE, documento.getNombreArchivo());
-            campos.put(CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME, documento.getTipoMime());
-            campos.put(CamposOrden.CAMPO_DOCUMENTO_CONTENIDO,
-                    Base64.getEncoder().encodeToString(contenidoDocumento));
+            if (usarCamposNumerados) {
+                campos.put(CamposOrden.CAMPO_CANTIDAD_DOCUMENTOS,
+                        Integer.toString(documentos.getCantidad()));
+                for (int indice = 0; indice < documentos.getCantidad(); indice++) {
+                    agregarDocumento(campos, CamposOrden.prefijoDocumento(indice),
+                            documentos.getDocumentos().get(indice));
+                }
+            } else {
+                agregarDocumento(campos, "", documentos.getDocumentos().get(0));
+            }
 
             Mensaje peticion = new Mensaje(TipoMensaje.REGISTRAR_ORDEN, campos);
             validarSesion(sesion);
@@ -92,9 +115,19 @@ public final class ServicioRegistroOrden {
             if (firmaSolicitante != null) {
                 Arrays.fill(firmaSolicitante, (byte) 0);
             }
-            if (contenidoDocumento != null) {
-                Arrays.fill(contenidoDocumento, (byte) 0);
-            }
+        }
+    }
+
+    private static void agregarDocumento(Map<String, String> campos,
+            String prefijo, DocumentoRespaldo documento) {
+        byte[] contenido = documento.getContenidoArchivo();
+        try {
+            campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_NOMBRE, documento.getNombreArchivo());
+            campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_TIPO_MIME, documento.getTipoMime());
+            campos.put(prefijo + CamposOrden.CAMPO_DOCUMENTO_CONTENIDO,
+                    Base64.getEncoder().encodeToString(contenido));
+        } finally {
+            Arrays.fill(contenido, (byte) 0);
         }
     }
 

@@ -24,12 +24,12 @@ import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DetalleOrden;
 import securevault.comun.dominio.DocumentoRespaldo;
+import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.EstadoOrden;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.dominio.UsuarioId;
-import securevault.comun.protocolo.CamposOrden;
 import securevault.server.seguridad.CifradorDatosOrden;
 import securevault.server.seguridad.CifradorDatosOrden.Campo;
 import securevault.server.seguridad.VerificadorFirmaOrden;
@@ -55,22 +55,23 @@ public final class OrdenRepository {
             Monto monto,
             Beneficiario beneficiario,
             Descripcion descripcion,
-            List<DocumentoRespaldo> documentos,
+            DocumentoRespaldo documento,
             byte[] firmaSolicitante) throws SQLException, ExcepcionCifrado {
+
+        return registrarConDocumentos(solicitanteId, monto, beneficiario, descripcion,
+                new DocumentosRespaldo(Collections.singletonList(documento)), firmaSolicitante);
+    }
+
+    public Folio registrarConDocumentos(
+            UsuarioId solicitanteId, Monto monto, Beneficiario beneficiario,
+            Descripcion descripcion, DocumentosRespaldo documentos, byte[] firmaSolicitante)
+            throws SQLException, ExcepcionCifrado {
 
         Objects.requireNonNull(solicitanteId, "El solicitante es obligatorio.");
         Objects.requireNonNull(monto, "El monto es obligatorio.");
         Objects.requireNonNull(beneficiario, "El beneficiario es obligatorio.");
         Objects.requireNonNull(descripcion, "La descripción es obligatoria.");
-        Objects.requireNonNull(documentos, "La lista de documentos es obligatoria.");
-        if (documentos.isEmpty()
-                || documentos.size() > CamposOrden.MAXIMO_DOCUMENTOS_ORDEN) {
-            throw new IllegalArgumentException(
-                    "La orden debe contener entre 1 y 5 documentos.");
-        }
-        for (DocumentoRespaldo documento : documentos) {
-            Objects.requireNonNull(documento, "La lista no puede contener documentos nulos.");
-        }
+        Objects.requireNonNull(documentos, "Los documentos de respaldo son obligatorios.");
         if (firmaSolicitante == null
                 || firmaSolicitante.length < 256 || firmaSolicitante.length > 512) {
             throw new IllegalArgumentException(
@@ -85,7 +86,10 @@ public final class OrdenRepository {
                 Folio folio = reservarFolio(conexion, solicitanteId, copiaFirma);
                 guardarDatosOrden(conexion, folio, solicitanteId,
                         monto, beneficiario, descripcion);
-                guardarDocumentos(conexion, folio, solicitanteId, documentos);
+                for (int indice = 0; indice < documentos.getCantidad(); indice++) {
+                    guardarDocumento(conexion, folio, solicitanteId,
+                            documentos.getDocumentos().get(indice), indice, documentos.getCantidad());
+                }
                 conexion.commit();
                 return folio;
             } catch (SQLException | ExcepcionCifrado | RuntimeException | Error excepcion) {
@@ -148,8 +152,7 @@ public final class OrdenRepository {
         int maximoDocumentoCifrado = DocumentoRespaldo.TAMANO_MAXIMO_BYTES + 28;
         String sql = "SELECT o.orden_id, o.solicitante_id, o.monto_cifrado, "
                 + "o.beneficiario_cifrado, o.descripcion_cifrada, o.estado, o.creada_en, "
-                + "o.firma_solicitante, u.llave_publica_rsa, d.documento_id, "
-                + "d.nombre_archivo_cifrado, "
+                + "o.firma_solicitante, u.llave_publica_rsa, d.documento_id, d.nombre_archivo_cifrado, "
                 + "d.tipo_mime_cifrado, d.hash_archivo, "
                 + "CASE WHEN OCTET_LENGTH(d.contenido_cifrado) BETWEEN 29 AND "
                 + maximoDocumentoCifrado + " THEN d.contenido_cifrado ELSE NULL END "
@@ -160,7 +163,8 @@ public final class OrdenRepository {
                 + (soloPendientes
                     ? "WHERE o.orden_id = ? AND o.solicitante_id <> ? AND o.estado = 'PENDIENTE'"
                     : "WHERE o.orden_id = ? AND o.solicitante_id = ?")
-                + " ORDER BY d.documento_id LIMIT 6";
+                + " ORDER BY d.documento_id ASC LIMIT "
+                + (DocumentosRespaldo.CANTIDAD_MAXIMA + 1);
 
         try (Connection conexion = conexionBD.abrir();
              PreparedStatement consulta = conexion.prepareStatement(sql)) {
@@ -180,105 +184,87 @@ public final class OrdenRepository {
 
     private DetalleOrden leerDetalle(ResultSet resultado)
             throws SQLException, ExcepcionCifrado, GeneralSecurityException {
-
         ResumenOrden resumen = leerResumen(resultado);
         Folio folio = resumen.getFolio();
         UsuarioId solicitanteId = resumen.getSolicitanteId();
         byte[] firmaSolicitante = resultado.getBytes("firma_solicitante");
         byte[] llavePublica = resultado.getBytes("llave_publica_rsa");
-
         try {
             if (firmaSolicitante == null || llavePublica == null) {
-                throw new SQLException(
-                        "El detalle de la orden no tiene firma o llave pública.");
+                throw new SQLException("El detalle no contiene la firma o la llave pública.");
             }
-
-            List<DocumentoRespaldo> documentos = new ArrayList<>();
+            List<DocumentoCifrado> filas = new ArrayList<>();
+            long ultimoDocumentoId = 0;
             do {
-                if (documentos.size() >= CamposOrden.MAXIMO_DOCUMENTOS_ORDEN) {
-                    throw new SQLException(
-                            "La orden contiene más de cinco documentos de respaldo.");
+                if (filas.size() == DocumentosRespaldo.CANTIDAD_MAXIMA) {
+                    throw new ExcepcionCifrado("La orden contiene más de cinco documentos.");
                 }
-                documentos.add(leerDocumento(resultado, folio, solicitanteId));
+                long documentoId = resultado.getLong("documento_id");
+                if (resultado.wasNull() || documentoId <= ultimoDocumentoId) {
+                    throw new SQLException("La orden no tiene documentos válidos y ordenados.");
+                }
+                ultimoDocumentoId = documentoId;
+                filas.add(new DocumentoCifrado(resultado));
             } while (resultado.next());
 
-            if (documentos.isEmpty()) {
-                throw new SQLException("La orden no tiene documento de respaldo.");
+            List<DocumentoRespaldo> documentosLeidos = new ArrayList<>();
+            for (int indice = 0; indice < filas.size(); indice++) {
+                documentosLeidos.add(leerDocumento(filas.get(indice), folio,
+                        solicitanteId, indice, filas.size()));
             }
-
-            VerificadorFirmaOrden verificador = new VerificadorFirmaOrden();
-            boolean firmaValida = verificador.verificarRegistroV2(solicitanteId,
+            DocumentosRespaldo documentos = new DocumentosRespaldo(documentosLeidos);
+            if (!new VerificadorFirmaOrden().verificarRegistroConDocumentos(solicitanteId,
                     resumen.getMonto(), resumen.getBeneficiario(), resumen.getDescripcion(),
-                    documentos, llavePublica, firmaSolicitante);
-            if (!firmaValida && documentos.size() == 1) {
-                firmaValida = verificador.verificarRegistro(solicitanteId,
-                        resumen.getMonto(), resumen.getBeneficiario(),
-                        resumen.getDescripcion(), documentos.get(0),
-                        llavePublica, firmaSolicitante);
-            }
-            if (!firmaValida) {
+                    documentos, llavePublica, firmaSolicitante)) {
                 throw new ExcepcionCifrado("La firma de la orden almacenada no es válida.");
             }
-
-            return new DetalleOrden(resumen, documentos, firmaSolicitante, llavePublica);
+            return DetalleOrden.conDocumentos(resumen, documentos, firmaSolicitante, llavePublica);
         } catch (IllegalArgumentException excepcion) {
-            throw new SQLException("El detalle de la orden no cumple las validaciones.",
-                    excepcion);
+            throw new SQLException("El detalle de la orden no cumple las validaciones.", excepcion);
         } finally {
-            if (firmaSolicitante != null) {
-                Arrays.fill(firmaSolicitante, (byte) 0);
-            }
-            if (llavePublica != null) {
-                Arrays.fill(llavePublica, (byte) 0);
-            }
+            if (firmaSolicitante != null) { Arrays.fill(firmaSolicitante, (byte) 0); }
+            if (llavePublica != null) { Arrays.fill(llavePublica, (byte) 0); }
         }
     }
 
-    private DocumentoRespaldo leerDocumento(
-            ResultSet resultado, Folio folio, UsuarioId solicitanteId)
-            throws SQLException, ExcepcionCifrado {
-
-        long documentoId = resultado.getLong("documento_id");
-        if (resultado.wasNull() || documentoId <= 0) {
-            throw new SQLException("La orden no tiene un documento de respaldo válido.");
-        }
-
-        String nombreArchivo = descifrarTexto(resultado, "nombre_archivo_cifrado",
-                folio, solicitanteId, Campo.DOCUMENTO_NOMBRE);
-        String tipoMime = descifrarTexto(resultado, "tipo_mime_cifrado",
-                folio, solicitanteId, Campo.DOCUMENTO_TIPO_MIME);
-        byte[] documentoCifrado = resultado.getBytes("contenido_cifrado");
-        byte[] hashAlmacenado = resultado.getBytes("hash_archivo");
-        byte[] documentoOriginal = null;
-
+    private DocumentoRespaldo leerDocumento(DocumentoCifrado fila, Folio folio,
+            UsuarioId solicitanteId, int indice, int cantidad) throws SQLException, ExcepcionCifrado {
+        String nombre = decodificarTexto(cifrador.descifrarCampoDocumento(
+                folio, solicitanteId, Campo.DOCUMENTO_NOMBRE, indice, cantidad, fila.nombre));
+        String tipoMime = decodificarTexto(cifrador.descifrarCampoDocumento(
+                folio, solicitanteId, Campo.DOCUMENTO_TIPO_MIME, indice, cantidad, fila.tipoMime));
+        byte[] contenido = cifrador.descifrarCampoDocumento(
+                folio, solicitanteId, Campo.DOCUMENTO_CONTENIDO, indice, cantidad, fila.contenido);
         try {
-            if (documentoCifrado == null || hashAlmacenado == null
-                    || hashAlmacenado.length != 32) {
-                throw new SQLException(
-                        "Un documento está incompleto o supera el límite permitido.");
-            }
-
-            documentoOriginal = cifrador.descifrarCampo(folio, solicitanteId,
-                    Campo.DOCUMENTO_CONTENIDO, documentoCifrado);
-            DocumentoRespaldo documento = new DocumentoRespaldo(
-                    nombreArchivo, tipoMime, documentoOriginal);
-
-            if (!MessageDigest.isEqual(hashAlmacenado, documento.getHashArchivo())) {
-                throw new ExcepcionCifrado("El hash de un documento no coincide.");
+            DocumentoRespaldo documento = new DocumentoRespaldo(nombre, tipoMime, contenido);
+            byte[] hashCalculado = documento.getHashArchivo();
+            try {
+                if (!MessageDigest.isEqual(fila.hash, hashCalculado)) {
+                    throw new ExcepcionCifrado("El hash de un documento almacenado no coincide.");
+                }
+            } finally {
+                Arrays.fill(hashCalculado, (byte) 0);
             }
             return documento;
-        } catch (IllegalArgumentException excepcion) {
-            throw new SQLException("Un documento recuperado no cumple las validaciones.",
-                    excepcion);
         } finally {
-            if (documentoCifrado != null) {
-                Arrays.fill(documentoCifrado, (byte) 0);
-            }
-            if (hashAlmacenado != null) {
-                Arrays.fill(hashAlmacenado, (byte) 0);
-            }
-            if (documentoOriginal != null) {
-                Arrays.fill(documentoOriginal, (byte) 0);
+            Arrays.fill(contenido, (byte) 0);
+        }
+    }
+
+    private static final class DocumentoCifrado {
+        private final byte[] nombre;
+        private final byte[] tipoMime;
+        private final byte[] contenido;
+        private final byte[] hash;
+
+        private DocumentoCifrado(ResultSet resultado) throws SQLException {
+            nombre = resultado.getBytes("nombre_archivo_cifrado");
+            tipoMime = resultado.getBytes("tipo_mime_cifrado");
+            contenido = resultado.getBytes("contenido_cifrado");
+            hash = resultado.getBytes("hash_archivo");
+            if (nombre == null || tipoMime == null || contenido == null
+                    || hash == null || hash.length != 32) {
+                throw new SQLException("Un documento está incompleto o supera el tamaño permitido.");
             }
         }
     }
@@ -356,6 +342,10 @@ public final class OrdenRepository {
 
         byte[] contenidoOriginal = cifrador.descifrarCampo(
                 folio, solicitanteId, campo, contenidoCifrado);
+        return decodificarTexto(contenidoOriginal);
+    }
+
+    private static String decodificarTexto(byte[] contenidoOriginal) throws ExcepcionCifrado {
         CharBuffer texto = null;
         try {
             texto = StandardCharsets.UTF_8.newDecoder()
@@ -435,46 +425,58 @@ public final class OrdenRepository {
         }
     }
 
-    private void guardarDocumentos(
+    private void guardarDocumento(
             Connection conexion,
             Folio folio,
             UsuarioId solicitanteId,
-            List<DocumentoRespaldo> documentos) throws SQLException, ExcepcionCifrado {
+            DocumentoRespaldo documento, int indice, int cantidad)
+            throws SQLException, ExcepcionCifrado {
 
         String sql = "INSERT INTO orden_documentos (orden_id, nombre_archivo_cifrado, "
                 + "tipo_mime_cifrado, contenido_cifrado, hash_archivo) VALUES (?, ?, ?, ?, ?)";
 
+        byte[] contenidoOriginal = documento.getContenidoArchivo();
         try (PreparedStatement insercion = conexion.prepareStatement(sql)) {
-            for (DocumentoRespaldo documento : documentos) {
-                byte[] contenidoOriginal = documento.getContenidoArchivo();
-                byte[] hashDocumento = documento.getHashArchivo();
-                try {
-                    insercion.setLong(1, folio.getNumeroFolio());
-                    insercion.setBytes(2, cifrarTexto(folio, solicitanteId,
-                            Campo.DOCUMENTO_NOMBRE, documento.getNombreArchivo()));
-                    insercion.setBytes(3, cifrarTexto(folio, solicitanteId,
-                            Campo.DOCUMENTO_TIPO_MIME, documento.getTipoMime()));
-                    insercion.setBytes(4, cifrador.cifrarCampo(
-                            folio, solicitanteId, Campo.DOCUMENTO_CONTENIDO,
-                            contenidoOriginal));
-                    insercion.setBytes(5, hashDocumento);
+            insercion.setLong(1, folio.getNumeroFolio());
+            insercion.setBytes(2, cifrarTextoDocumento(folio, solicitanteId,
+                    Campo.DOCUMENTO_NOMBRE, indice, cantidad, documento.getNombreArchivo()));
+            insercion.setBytes(3, cifrarTextoDocumento(folio, solicitanteId,
+                    Campo.DOCUMENTO_TIPO_MIME, indice, cantidad, documento.getTipoMime()));
+            insercion.setBytes(4, cifrador.cifrarCampoDocumento(
+                    folio, solicitanteId, Campo.DOCUMENTO_CONTENIDO, indice, cantidad, contenidoOriginal));
+            insercion.setBytes(5, documento.getHashArchivo());
 
-                    if (insercion.executeUpdate() != 1) {
-                        throw new SQLException(
-                                "No se pudo guardar un documento de respaldo.");
-                    }
-                } finally {
-                    Arrays.fill(contenidoOriginal, (byte) 0);
-                    Arrays.fill(hashDocumento, (byte) 0);
-                }
+            if (insercion.executeUpdate() != 1) {
+                throw new SQLException("No se pudo guardar el documento de respaldo.");
             }
+        } finally {
+            Arrays.fill(contenidoOriginal, (byte) 0);
         }
     }
 
     private byte[] cifrarTexto(
             Folio folio, UsuarioId solicitanteId, Campo campo, String texto)
             throws ExcepcionCifrado {
+        byte[] contenidoOriginal = codificarTexto(texto);
+        try {
+            return cifrador.cifrarCampo(folio, solicitanteId, campo, contenidoOriginal);
+        } finally {
+            Arrays.fill(contenidoOriginal, (byte) 0);
+        }
+    }
 
+    private byte[] cifrarTextoDocumento(Folio folio, UsuarioId solicitanteId,
+            Campo campo, int indice, int cantidad, String texto) throws ExcepcionCifrado {
+        byte[] contenidoOriginal = codificarTexto(texto);
+        try {
+            return cifrador.cifrarCampoDocumento(
+                    folio, solicitanteId, campo, indice, cantidad, contenidoOriginal);
+        } finally {
+            Arrays.fill(contenidoOriginal, (byte) 0);
+        }
+    }
+
+    private static byte[] codificarTexto(String texto) {
         final ByteBuffer textoCodificado;
         try {
             textoCodificado = StandardCharsets.UTF_8.newEncoder()
@@ -483,19 +485,13 @@ public final class OrdenRepository {
                     .encode(CharBuffer.wrap(texto));
         } catch (CharacterCodingException excepcion) {
             throw new IllegalArgumentException(
-                    "El texto de la orden contiene caracteres Unicode inválidos.",
-                    excepcion);
+                    "El texto de la orden contiene caracteres Unicode inválidos.", excepcion);
         }
-
         byte[] contenidoOriginal = new byte[textoCodificado.remaining()];
         textoCodificado.get(contenidoOriginal);
-        try {
-            return cifrador.cifrarCampo(folio, solicitanteId, campo, contenidoOriginal);
-        } finally {
-            Arrays.fill(contenidoOriginal, (byte) 0);
-            if (textoCodificado.hasArray()) {
-                Arrays.fill(textoCodificado.array(), (byte) 0);
-            }
+        if (textoCodificado.hasArray()) {
+            Arrays.fill(textoCodificado.array(), (byte) 0);
         }
+        return contenidoOriginal;
     }
 }

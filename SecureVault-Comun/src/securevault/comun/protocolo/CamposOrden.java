@@ -1,5 +1,7 @@
 package securevault.comun.protocolo;
 
+import securevault.comun.dominio.DocumentosRespaldo;
+
 /**
  *
  * @author adair
@@ -16,6 +18,8 @@ public final class CamposOrden {
     public static final String CAMPO_FIRMA_SOLICITANTE = "firmaSolicitante";
     public static final String CAMPO_FIRMA_AUTORIZADOR = "firmaAutorizador";
     public static final String CAMPO_MOTIVO_DECISION = "motivoDecision";
+
+    public static final String CAMPO_CANTIDAD_DOCUMENTOS = "cantidadDocumentos";
 
     public static final String CAMPO_DOCUMENTO_NOMBRE = "documentoNombre";
     public static final String CAMPO_DOCUMENTO_TIPO_MIME = "documentoTipoMime";
@@ -35,6 +39,13 @@ public final class CamposOrden {
             throw new IllegalArgumentException("El índice de la orden no puede ser negativo.");
         }
         return "orden." + indice + ".";
+    }
+
+    public static String prefijoDocumento(int indice) {
+        if (indice < 0 || indice >= DocumentosRespaldo.CANTIDAD_MAXIMA) {
+            throw new IllegalArgumentException("El índice del documento debe estar entre 0 y 4.");
+        }
+        return "documento." + indice + ".";
     }
 
     private CamposOrden() {

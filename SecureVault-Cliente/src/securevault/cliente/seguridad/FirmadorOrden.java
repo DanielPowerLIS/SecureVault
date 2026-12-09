@@ -5,7 +5,6 @@ import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.interfaces.RSAPrivateKey;
 import java.util.Arrays;
-import java.util.List;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
 import securevault.comun.dominio.DocumentoRespaldo;
@@ -56,29 +55,6 @@ public final class FirmadorOrden {
 
     private byte[] firmarContenido(byte[] contenidoFirmable, PrivateKey llavePrivada)
             throws GeneralSecurityException {
-        try {
-            Signature firmador = Signature.getInstance(ALGORITMO_FIRMA);
-            firmador.initSign(llavePrivada);
-            firmador.update(contenidoFirmable);
-            return firmador.sign();
-        } finally {
-            Arrays.fill(contenidoFirmable, (byte) 0);
-        }
-    }
-
-    public byte[] firmarRegistroV2(
-            UsuarioId solicitanteId,
-            Monto monto,
-            Beneficiario beneficiario,
-            Descripcion descripcion,
-            List<DocumentoRespaldo> documentos,
-            PrivateKey llavePrivada) throws GeneralSecurityException {
-
-        validarLlavePrivada(llavePrivada);
-
-        byte[] contenidoFirmable = ContenidoFirmableOrden.paraRegistroV2(
-                solicitanteId, monto, beneficiario, descripcion, documentos);
-
         try {
             Signature firmador = Signature.getInstance(ALGORITMO_FIRMA);
             firmador.initSign(llavePrivada);

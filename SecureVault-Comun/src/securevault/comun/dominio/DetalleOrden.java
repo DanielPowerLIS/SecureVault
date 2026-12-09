@@ -17,7 +17,7 @@ import java.util.Objects;
 
     public DetalleOrden(
             ResumenOrden resumen,
-            List<DocumentoRespaldo> documentos,
+            DocumentoRespaldo documento,
             byte[] firmaSolicitante,
             byte[] llavePublicaSolicitanteDer) {
 
@@ -55,8 +55,6 @@ import java.util.Objects;
                 firmaSolicitante, firmaSolicitante.length);
         this.llavePublicaSolicitanteDer = Arrays.copyOf(
                 llavePublicaSolicitanteDer, llavePublicaSolicitanteDer.length);
-        this.documentos = Collections.unmodifiableList(
-                new ArrayList<>(documentos));
     }
 
     public ResumenOrden getResumen() {

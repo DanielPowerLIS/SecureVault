@@ -8,18 +8,25 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
 import javafx.stage.Stage;
 import securevault.cliente.red.ConexionServidor;
 import securevault.comun.cifrado.ExcepcionCifrado;
+import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.SolicitudLoginSegura;
 import securevault.comun.protocolo.TipoMensaje;
 
 /** Controla la primera etapa visual del inicio de sesión. */
 public final class LoginControlador {
+
+    /** Igual al tamaño de usuarios.nombre_usuario en MySQL. */
+    private static final int MAX_USUARIO = 80;
+    private static final int MAX_CONTRASENA = 128;
 
     @FXML
     private TextField campoUsuario;
@@ -49,6 +56,13 @@ public final class LoginControlador {
         estado.setText(mensaje);
     }
 
+    /** Impide escribir más caracteres de los permitidos en cada campo. */
+    @FXML
+    private void initialize() {
+        campoUsuario.setTextFormatter(limitarLongitud(MAX_USUARIO));
+        campoContrasena.setTextFormatter(limitarLongitud(MAX_CONTRASENA));
+    }
+
     @FXML
     private void iniciarSesion() {
         if (conexion == null || llavePublicaServidor == null) {
@@ -59,7 +73,11 @@ public final class LoginControlador {
 
         String nombreUsuario = campoUsuario.getText();
         if (nombreUsuario == null || nombreUsuario.trim().isEmpty()) {
-            estado.setText("Escribe tu nombre de usuario.");
+            avisar("Escribe tu nombre de usuario.");
+            return;
+        }
+        if (campoContrasena.getText().isEmpty()) {
+            avisar("Escribe tu contraseña.");
             return;
         }
 
@@ -73,8 +91,7 @@ public final class LoginControlador {
 
             if (respuesta == null
                     || respuesta.getTipo() != TipoMensaje.RESPUESTA_EXITOSA) {
-                estado.setText(
-                        "No fue posible iniciar sesión. Revisa tus datos e inténtalo de nuevo.");
+                avisar(describirError(respuesta));
                 return;
             }
 
@@ -98,12 +115,43 @@ public final class LoginControlador {
 
             mostrarPantallaMfa(desafioId, expiraEnMs);
         } catch (ExcepcionCifrado | IOException excepcion) {
-            estado.setText(
-                    "No se pudo completar el inicio de sesión.");
+            avisar("No se pudo conectar con el servidor. Revisa que el "
+                    + "proxy y el servidor estén encendidos.");
         } finally {
             Arrays.fill(contrasena, '\0');
             campoContrasena.clear();
         }
+    }
+
+    /** Muestra el aviso en un diálogo y lo deja también debajo del formulario. */
+    private void avisar(String mensaje) {
+        estado.setText(mensaje);
+        Alert dialogo = new Alert(Alert.AlertType.WARNING, mensaje);
+        dialogo.setTitle("SecureVault");
+        dialogo.setHeaderText(null);
+        dialogo.initOwner(campoUsuario.getScene().getWindow());
+        dialogo.showAndWait();
+    }
+
+    /** Traduce el código de error del servidor a un mensaje para el usuario. */
+    private static String describirError(Mensaje respuesta) {
+        String codigo = respuesta == null
+                ? null
+                : respuesta.getCampo(Mensaje.CAMPO_CODIGO_ERROR);
+        String mensaje = "No fue posible iniciar sesión. Inténtalo de nuevo.";
+        if (CodigoError.AUTENTICACION_INVALIDA.name().equals(codigo)) {
+            mensaje = "Usuario o contraseña incorrectos.";
+        } else if (CodigoError.ERROR_INTERNO.name().equals(codigo)) {
+            mensaje = "El servidor no pudo atender la solicitud ni enviar "
+                    + "el código de verificación. Inténtalo más tarde.";
+        }
+        return mensaje;
+    }
+
+    /** Rechaza los cambios que dejen el campo con más caracteres que el máximo. */
+    private static TextFormatter<String> limitarLongitud(int maximo) {
+        return new TextFormatter<>(cambio ->
+                cambio.getControlNewText().length() <= maximo ? cambio : null);
     }
 
     private void mostrarPantallaMfa(String desafioId, long expiraEnMs)

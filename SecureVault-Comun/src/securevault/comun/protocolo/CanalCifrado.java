@@ -56,12 +56,14 @@ public final class CanalCifrado {
     public Mensaje descifrarPeticion(PrivateKey llavePrivadaServidor, byte[] trama)
             throws ExcepcionCifrado, ExcepcionProtocolo {
         Objects.requireNonNull(llavePrivadaServidor, MENSAJE_LLAVE_NULA);
-        if (trama == null || trama.length < Integer.BYTES) {
+        boolean tramaIncompleta = trama == null || trama.length < Integer.BYTES;
+        if (tramaIncompleta) {
             throw new ExcepcionCifrado(MENSAJE_TRAMA_INVALIDA);
         }
         ByteBuffer lector = ByteBuffer.wrap(trama);
         int longitudSobre = lector.getInt();
-        if (longitudSobre <= 0 || longitudSobre > lector.remaining()) {
+        boolean sobreFueraDeRango = longitudSobre <= 0 || longitudSobre > lector.remaining();
+        if (sobreFueraDeRango) {
             throw new ExcepcionCifrado(MENSAJE_TRAMA_INVALIDA);
         }
         byte[] sobre = new byte[longitudSobre];

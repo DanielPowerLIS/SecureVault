@@ -36,6 +36,19 @@ public final class AuditorControlador {
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
+    private static final String RUTA_PANTALLA_LOGIN =
+            "/securevault/cliente/vista/fxml/PantallaLogin.fxml";
+    private static final String TITULO_LOGIN = "SecureVault - Inicio de sesión";
+    private static final String MENSAJE_SESION_CERRADA = "Sesión cerrada.";
+    private static final String MENSAJE_CIERRE_SIN_CONFIRMAR =
+            "La sesión se cerró en este equipo, "
+            + "pero el servidor no confirmó la revocación.";
+    private static final String MENSAJE_CIERRE_SIN_AVISO =
+            "La sesión se cerró en este equipo, "
+            + "pero no se pudo avisar al servidor.";
+    private static final String MENSAJE_LOGIN_NO_ABRE =
+            "No se pudo abrir el inicio de sesión.";
+
     @FXML
     private TableView<RegistroBitacora> tabla;
 
@@ -89,6 +102,7 @@ public final class AuditorControlador {
 
     public void mostrarRegistros(List<RegistroBitacora> registros) {
         tabla.setItems(FXCollections.observableArrayList(registros));
+        tabla.refresh();
     }
 
     public void mostrarEstado(String mensaje) {
@@ -255,18 +269,16 @@ public final class AuditorControlador {
     /** Revoca el token en el servidor y regresa a la pantalla de inicio de sesión. */
     @FXML
     private void cerrarSesion() {
-        String mensaje = "Sesión cerrada.";
+        String mensaje = MENSAJE_SESION_CERRADA;
         if (dependenciasConfiguradas()) {
             try {
                 Mensaje respuesta = conexion.enviar(crearPeticion(
                         TipoMensaje.CERRAR_SESION));
                 if (!esRespuestaExitosa(respuesta)) {
-                    mensaje = "La sesión se cerró en este equipo, "
-                            + "pero el servidor no confirmó la revocación.";
+                    mensaje = MENSAJE_CIERRE_SIN_CONFIRMAR;
                 }
             } catch (IOException excepcion) {
-                mensaje = "La sesión se cerró en este equipo, "
-                        + "pero no se pudo avisar al servidor.";
+                mensaje = MENSAJE_CIERRE_SIN_AVISO;
             }
         }
 
@@ -275,26 +287,26 @@ public final class AuditorControlador {
         try {
             mostrarPantallaLogin(mensaje);
         } catch (IOException excepcion) {
-            Alertas.error(estado, "No se pudo abrir el inicio de sesión.");
+            Alertas.error(estado, MENSAJE_LOGIN_NO_ABRE);
         }
     }
 
     private void mostrarPantallaLogin(String mensaje) throws IOException {
         FXMLLoader cargador = new FXMLLoader(
-                AuditorControlador.class.getResource(
-                        "/securevault/cliente/vista/fxml/PantallaLogin.fxml"));
+                AuditorControlador.class.getResource(RUTA_PANTALLA_LOGIN));
         Parent vista = cargador.load();
 
         LoginControlador controlador = cargador.getController();
         controlador.configurar(conexion, llavePublicaServidor);
-        if ("Sesión cerrada.".equals(mensaje)) {
-                controlador.mostrarEstado(mensaje);
-            } else {
-                controlador.mostrarAdvertencia(mensaje);
-            }
+        boolean cierreConfirmado = MENSAJE_SESION_CERRADA.equals(mensaje);
+        if (cierreConfirmado) {
+            controlador.mostrarEstado(mensaje);
+        } else {
+            controlador.mostrarAdvertencia(mensaje);
+        }
 
         Stage ventana = (Stage) tabla.getScene().getWindow();
-        ventana.setTitle("SecureVault - Inicio de sesión");
+        ventana.setTitle(TITULO_LOGIN);
         ventana.setScene(new Scene(vista));
     }
 

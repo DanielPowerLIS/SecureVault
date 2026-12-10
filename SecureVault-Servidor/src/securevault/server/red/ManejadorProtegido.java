@@ -32,6 +32,10 @@ public final class ManejadorProtegido implements ManejadorMensaje {
     private static final String DETALLE_TOKEN_INVALIDO = "Token inválido, vencido o revocado.";
     private static final String DETALLE_PERMISO_DENEGADO = "El rol no tiene permiso para la operación.";
     private static final String DETALLE_ERROR = "La operación no se completó.";
+    private static final String MENSAJE_TOKEN_NO_VALIDADO =
+            "No se pudo validar el token de la petición.";
+    private static final String MENSAJE_EVENTO_NO_GUARDADO =
+            "No se pudo guardar el evento de una operación protegida.";
 
     private final ServicioTokenHmac tokens;
     private final ServicioBitacora bitacora;
@@ -58,25 +62,24 @@ public final class ManejadorProtegido implements ManejadorMensaje {
     }
 
 
+    /** Valida token y rol, atiende la petición y la deja registrada en la bitácora. */
     @Override
     public Mensaje atender(Mensaje peticion) {
-        final Optional<Token> resultado;
+        Mensaje respuesta;
         try {
-            resultado = tokens.validar(
+            Optional<Token> resultado = tokens.validar(
                     peticion.getCampo(Mensaje.CAMPO_TOKEN),
                     System.currentTimeMillis());
+            Mensaje atendida = responder(peticion, resultado);
+            Long usuarioId = resultado.map(Token::getUsuarioId).orElse(null);
+            boolean registrado = registrarEvento(usuarioId, peticion, atendida);
+            respuesta = atendida;
+            if (!registrado) {
+                respuesta = Mensaje.crearError(CodigoError.ERROR_INTERNO);
+            }
         } catch (SQLException | GeneralSecurityException excepcion) {
-            REGISTRO.log(
-                    Level.SEVERE,
-                    "No se pudo validar el token de la petición.",
-                    excepcion);
-            return Mensaje.crearError(CodigoError.ERROR_INTERNO);
-        }
-
-        Mensaje respuesta = responder(peticion, resultado);
-        Long usuarioId = resultado.map(Token::getUsuarioId).orElse(null);
-        if (!registrarEvento(usuarioId, peticion, respuesta)) {
-            return Mensaje.crearError(CodigoError.ERROR_INTERNO);
+            REGISTRO.log(Level.SEVERE, MENSAJE_TOKEN_NO_VALIDADO, excepcion);
+            respuesta = Mensaje.crearError(CodigoError.ERROR_INTERNO);
         }
         return respuesta;
     }
@@ -94,10 +97,12 @@ public final class ManejadorProtegido implements ManejadorMensaje {
         return manejador.atender(peticion);
     }
 
+    /** Guarda la operación en la bitácora; devuelve false si no se pudo. */
     private boolean registrarEvento(
             Long usuarioId,
             Mensaje peticion,
             Mensaje respuesta) {
+        boolean registrado = false;
         try {
             bitacora.registrarEvento(
                     usuarioId,
@@ -105,14 +110,11 @@ public final class ManejadorProtegido implements ManejadorMensaje {
                     resultadoDe(respuesta),
                     detalleDe(respuesta),
                     System.currentTimeMillis());
-            return true;
+            registrado = true;
         } catch (SQLException | GeneralSecurityException excepcion) {
-            REGISTRO.log(
-                    Level.SEVERE,
-                    "No se pudo guardar el evento de una operación protegida.",
-                    excepcion);
-            return false;
+            REGISTRO.log(Level.SEVERE, MENSAJE_EVENTO_NO_GUARDADO, excepcion);
         }
+        return registrado;
     }
 
     private static String resultadoDe(Mensaje respuesta) {

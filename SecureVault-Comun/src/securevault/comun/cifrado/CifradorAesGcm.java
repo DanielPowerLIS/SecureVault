@@ -89,7 +89,7 @@ public final class CifradorAesGcm {
             Cipher cifrador = Cipher.getInstance(TRANSFORMACION);
             cifrador.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(llave, ALGORITMO),
                     new GCMParameterSpec(TAMANO_ETIQUETA_BITS, iv));
-            if (datosAutenticados != null && datosAutenticados.length > 0) {
+            if (tieneContenido(datosAutenticados)) {
                 cifrador.updateAAD(datosAutenticados);
             }
             cifrado = cifrador.doFinal(datos);
@@ -138,7 +138,7 @@ public final class CifradorAesGcm {
             Cipher cifrador = Cipher.getInstance(TRANSFORMACION);
             cifrador.init(Cipher.DECRYPT_MODE, new SecretKeySpec(llave, ALGORITMO),
                     new GCMParameterSpec(TAMANO_ETIQUETA_BITS, datosCifrados, INICIO_IV, TAMANO_IV_BYTES));
-            if (datosAutenticados != null && datosAutenticados.length > 0) {
+            if (tieneContenido(datosAutenticados)) {
                 cifrador.updateAAD(datosAutenticados);
             }
             datos = cifrador.doFinal(datosCifrados, TAMANO_IV_BYTES, datosCifrados.length - TAMANO_IV_BYTES);
@@ -155,5 +155,10 @@ public final class CifradorAesGcm {
         if (llave.length != TAMANO_LLAVE_BYTES) {
             throw new IllegalArgumentException(MENSAJE_LLAVE_INVALIDA);
         }
+    }
+
+    /** Indica si hay datos autenticados adicionales que agregar al cifrado. */
+    private static boolean tieneContenido(byte[] datosAutenticados) {
+        return datosAutenticados != null && datosAutenticados.length > 0;
     }
 }

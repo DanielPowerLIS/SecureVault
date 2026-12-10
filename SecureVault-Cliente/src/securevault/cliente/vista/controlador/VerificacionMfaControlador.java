@@ -15,6 +15,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import securevault.cliente.auditor.AuditorControlador;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.operador.OperadorControlador;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.cifrado.ExcepcionCifrado;
@@ -89,17 +90,17 @@ public final class VerificacionMfaControlador {
     private void verificarCodigo() {
         if (conexion == null || llavePublicaServidor == null
                 || desafioId == null) {
-            estado.setText(
+            Alertas.error(estado,
                     "La conexión y el desafío todavía no están configurados.");
             return;
         }
         if (System.currentTimeMillis() >= expiraEnMs) {
-            estado.setText(
+            Alertas.advertencia(estado,
                     "El código venció. Inicia sesión de nuevo para solicitar otro.");
             return;
         }
         if (campoCodigo.getText().length() != DIGITOS_CODIGO) {
-            estado.setText("Ingresa los seis dígitos del código.");
+            Alertas.advertencia(estado, "Ingresa los seis dígitos del código.");
             return;
         }
 
@@ -114,13 +115,13 @@ public final class VerificacionMfaControlador {
             if (respuesta == null
                     || respuesta.getTipo() != TipoMensaje.RESPUESTA_EXITOSA
                     || respuesta.getCampo(Mensaje.CAMPO_TOKEN) == null) {
-                estado.setText(
+                Alertas.advertencia(estado,
                         "No se pudo verificar el código. Inténtalo de nuevo.");
                 return;
             }
 
             respuestaSesion = respuesta;
-            estado.setText("Verificación completada. Sesión iniciada.");
+            estado.setText("");
 
             String rolCodigo =
                     respuesta.getCampo(Mensaje.CAMPO_ROL_CODIGO);
@@ -128,27 +129,27 @@ public final class VerificacionMfaControlador {
                 try {
                     mostrarPantallaAuditor(respuesta);
                 } catch (IOException excepcion) {
-                    estado.setText(
+                    Alertas.error(estado,
                             "Sesión iniciada, pero no se pudo abrir la auditoría.");
                 }
             } else if ("OPERADOR".equals(rolCodigo)) {
                 try {
                     mostrarPantallaOperador(respuesta);
                 } catch (IOException excepcion) {
-                    estado.setText(
+                    Alertas.error(estado,
                             "Sesión iniciada, pero no se pudo abrir el panel del operador.");
                 }
             } else if ("AUTORIZADOR".equals(rolCodigo)) {
                 try {
                     mostrarPantallaAutorizador(respuesta);
                 } catch (IOException excepcion) {
-                    estado.setText("Sesión iniciada, pero no se pudo abrir el panel del autorizador.");
+                    Alertas.error(estado, "Sesión iniciada, pero no se pudo abrir el panel del autorizador.");
                 }
             }
         } catch (IllegalArgumentException excepcion) {
-            estado.setText("El servidor devolvió datos de sesión incompletos o inválidos.");
+            Alertas.error(estado, "El servidor devolvió datos de sesión incompletos o inválidos.");
         } catch (ExcepcionCifrado | IOException excepcion) {
-            estado.setText(
+            Alertas.error(estado,
                     "No se pudo completar la verificación.");
         } finally {
             Arrays.fill(codigo, '\0');

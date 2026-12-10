@@ -46,11 +46,11 @@ public class SecureVaultCliente extends Application {
                     hostProxy, puertoProxy, llavePublicaServidor);
 
             controlador.configurar(conexion, llavePublicaServidor);
-            controlador.mostrarEstado("Listo para iniciar sesión.");
+            controlador.mostrarInstruccion("Listo para iniciar sesión.");
         } catch (IOException
                 | GeneralSecurityException
                 | IllegalArgumentException excepcion) {
-            controlador.mostrarEstado(
+            controlador.mostrarError(
                     "No se pudo preparar la conexión segura del cliente.");
         }
 

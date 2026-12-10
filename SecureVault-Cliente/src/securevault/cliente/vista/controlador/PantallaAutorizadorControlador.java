@@ -35,6 +35,7 @@ import securevault.cliente.operador.ExcepcionConsultaOrdenes;
 import securevault.cliente.operador.PaginaOrdenes;
 import securevault.cliente.operador.ServicioConsultaOrdenes;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.protocolo.CodigoError;
@@ -122,8 +123,12 @@ public class PantallaAutorizadorControlador implements Initializable {
         etiquetaSesion.setText(sesion.getNombreUsuario() + " · AUTORIZADOR · Sesión hasta "
                 + FORMATO_FECHA.format(Instant.ofEpochMilli(sesion.getFechaExpiracionEpochMs())));
         sesionRechazada = sesion.haExpirado();
-        estado.setText(sesionRechazada ? "La sesión venció. Inicia sesión de nuevo."
-                : "Las órdenes pendientes se muestran por folio ascendente.");
+        if (sesionRechazada) {
+            Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo.");
+        } else {
+            estado.setText("Las órdenes pendientes se muestran por folio ascendente.");
+            Alertas.informacion(estado, "Sesión iniciada correctamente.");
+        }
         caducidad.setOnFinished(evento -> rechazarSesion());
         if (!sesionRechazada) {
             caducidad.setDuration(Duration.millis(Math.max(1, sesion.getFechaExpiracionEpochMs() - System.currentTimeMillis())));
@@ -210,7 +215,7 @@ public class PantallaAutorizadorControlador implements Initializable {
             PaginaOrdenes recibida = consulta.getValue();
             if (movimiento == Movimiento.AVANZAR && recibida.getOrdenes().isEmpty()) {
                 siguientesAgotados = true;
-                estado.setText("No hay más órdenes pendientes después de esta página.");
+                Alertas.informacion(estado, "No hay más órdenes pendientes después de esta página.");
             } else {
                 if (movimiento == Movimiento.ACTUALIZAR) {
                     cursoresAnteriores.clear();
@@ -248,11 +253,11 @@ public class PantallaAutorizadorControlador implements Initializable {
                 if (sesionRechazada || accesoDenegado) {
                     borrarPagina();
                 }
-                estado.setText(causa.getMessage());
+                Alertas.advertencia(estado, causa.getMessage());
             } else if (causa instanceof IllegalStateException) {
                 rechazarSesion();
             } else {
-                estado.setText("No se pudo completar la consulta."
+                Alertas.error(estado, "No se pudo completar la consulta."
                         + (paginaActual == null ? "" : " Se conserva la última página consultada."));
             }
             actualizarControles();
@@ -294,7 +299,7 @@ public class PantallaAutorizadorControlador implements Initializable {
                 rechazarSesion();
             }
         } catch (IOException | IllegalArgumentException excepcion) {
-            estado.setText("No se pudo abrir el detalle. Se conserva la página consultada.");
+            Alertas.error(estado, "No se pudo abrir el detalle. Se conserva la página consultada.");
         } finally {
             detalleAbierto = false;
             sesionDisponible();
@@ -306,14 +311,11 @@ public class PantallaAutorizadorControlador implements Initializable {
     private void registrarResultadoDetalle(ResumenOrden seleccionada, PantallaDetalleOrdenControlador controlador) {
         if (controlador.hayDecisionSinConfirmar()) {
             decisionesSinConfirmar.add(seleccionada.getFolio().getNumeroFolio());
-            avisoDecision.setText("El resultado de la decisión del folio " + seleccionada.getFolio()
-                    + " sigue sin confirmar. No se permitirá reenviarla durante esta sesión. "
-                    + "Que desaparezca de pendientes no confirma cuál fue la decisión final.");
+            avisoDecision.setText("");
         } else if (controlador.getEstadoConfirmado() != null) {
-            avisoDecision.setText("Orden " + seleccionada.getFolio() + ": "
-                    + controlador.getEstadoConfirmado().name() + " confirmada por el servidor.");
+            avisoDecision.setText("");
         } else if (controlador.debeActualizarPendientes()) {
-            avisoDecision.setText("La orden " + seleccionada.getFolio() + " debe consultarse de nuevo antes de decidir.");
+            Alertas.advertencia(avisoDecision, "La orden " + seleccionada.getFolio() + " debe consultarse de nuevo antes de decidir.");
         }
     }
 
@@ -330,7 +332,7 @@ public class PantallaAutorizadorControlador implements Initializable {
     private void rechazarSesion() {
         sesionRechazada = true;
         borrarPagina();
-        estado.setText("La sesión ya no es válida. Cierra sesión e ingresa de nuevo.");
+        Alertas.advertencia(estado, "La sesión ya no es válida. Cierra sesión e ingresa de nuevo.");
         actualizarControles();
     }
 
@@ -405,13 +407,17 @@ public class PantallaAutorizadorControlador implements Initializable {
             Parent vista = cargador.load();
             LoginControlador controlador = cargador.getController();
             controlador.configurar(conexion, llavePublicaServidor);
-            controlador.mostrarEstado(mensaje);
+            if ("Sesión cerrada.".equals(mensaje)) {
+                controlador.mostrarEstado(mensaje);
+            } else {
+                controlador.mostrarAdvertencia(mensaje);
+            }
             quitarManejadoresVentana();
             ventana.setScene(new Scene(vista));
             ventana.setTitle("SecureVault - Inicio de sesión");
             ventana.sizeToScene();
         } catch (IOException excepcion) {
-            estado.setText(mensaje + " No se pudo abrir el inicio de sesión. Pulsa Cerrar sesión para intentarlo de nuevo.");
+            Alertas.error(estado, mensaje + " No se pudo abrir el inicio de sesión. Pulsa Cerrar sesión para intentarlo de nuevo.");
         } finally {
             cierreEnCurso = false;
             actualizarControles();

@@ -98,17 +98,35 @@ public final class BitacoraRepository {
     }
 
     public List<EventoBitacora> listarEventos() throws SQLException {
-        List<EventoBitacora> eventos = new ArrayList<>();
-
         try (Connection conexion = conexionBD.abrir();
-             PreparedStatement consulta =
-                     conexion.prepareStatement(LISTAR_EVENTOS);
-             ResultSet resultado = consulta.executeQuery()) {
+             PreparedStatement consulta = conexion.prepareStatement(LISTAR_EVENTOS)) {
+            return leerEventos(consulta);
+        }
+    }
 
+    public List<EventoBitacora> listarEventosPosteriores(long eventoPosterior, int limite)
+            throws SQLException {
+        if (eventoPosterior < 0 || limite < 1 || limite > 9) {
+            throw new IllegalArgumentException("Los parámetros de la página no son válidos.");
+        }
+        String sql = "SELECT evento_id, fecha_epoch_ms, usuario_id, accion, "
+                + "resultado, detalle, hash_anterior, hash_evento "
+                + "FROM bitacora_seguridad WHERE evento_id > ? "
+                + "ORDER BY evento_id ASC LIMIT ?";
+        try (Connection conexion = conexionBD.abrir();
+             PreparedStatement consulta = conexion.prepareStatement(sql)) {
+            consulta.setLong(1, eventoPosterior);
+            consulta.setInt(2, limite);
+            return leerEventos(consulta);
+        }
+    }
+
+    private static List<EventoBitacora> leerEventos(PreparedStatement consulta) throws SQLException {
+        List<EventoBitacora> eventos = new ArrayList<>();
+        try (ResultSet resultado = consulta.executeQuery()) {
             while (resultado.next()) {
                 long usuarioLeido = resultado.getLong("usuario_id");
                 Long usuarioId = resultado.wasNull() ? null : usuarioLeido;
-
                 eventos.add(new EventoBitacora(
                         resultado.getLong("evento_id"),
                         resultado.getLong("fecha_epoch_ms"),
@@ -120,7 +138,6 @@ public final class BitacoraRepository {
                         resultado.getBytes("hash_evento")));
             }
         }
-
         return Collections.unmodifiableList(eventos);
     }
 

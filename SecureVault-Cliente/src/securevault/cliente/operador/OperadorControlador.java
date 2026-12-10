@@ -27,6 +27,7 @@ import javafx.stage.Stage;
 import javafx.stage.Modality;
 import securevault.comun.dominio.Folio;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.cliente.seguridad.PreparadorLlavesUsuario;
 import securevault.cliente.seguridad.ServicioRegistroLlavePublica;
@@ -117,9 +118,11 @@ public final class OperadorControlador {
         rolUsuario.setText(sesion.getRol().getCodigoRol());
         vencimientoSesion.setText(FORMATO_FECHA.format(
                 Instant.ofEpochMilli(sesion.getFechaExpiracionEpochMs())));
-        estado.setText(sesion.haExpirado()
-                ? "La sesión venció. Cierra sesión e ingresa de nuevo."
-                : "Sesión iniciada correctamente.");
+        if (sesion.haExpirado()) {
+            Alertas.advertencia(estado, "La sesión venció. Cierra sesión e ingresa de nuevo.");
+        } else {
+            Alertas.informacion(estado, "Sesión iniciada correctamente.");
+        }
         actualizarControlesLlaves();
     }
 
@@ -147,10 +150,10 @@ public final class OperadorControlador {
             if (controlador.requiereIniciarSesion()) {
                 sesion = null;
                 llavesPreparadas = false;
-                estado.setText("La sesión ya no es válida. Inicia sesión de nuevo.");
+                estado.setText("");
             }
         } catch (IOException | IllegalArgumentException excepcion) {
-            estado.setText("No se pudo abrir la consulta de órdenes.");
+            Alertas.error(estado, "No se pudo abrir la consulta de órdenes.");
         } finally {
             actualizarControlesLlaves();
         }
@@ -162,11 +165,11 @@ public final class OperadorControlador {
             return;
         }
         if (!llavesPreparadas || archivoFirmaSeleccionado == null) {
-            estado.setText("Prepara tus llaves antes de crear una orden.");
+            Alertas.advertencia(estado, "Prepara tus llaves antes de crear una orden.");
             return;
         }
         if (registroSinConfirmar) {
-            estado.setText("Verifica tus órdenes antes de realizar otro envío.");
+            Alertas.advertencia(estado, "Verifica tus órdenes antes de realizar otro envío.");
             return;
         }
         limpiarContrasenas();
@@ -187,21 +190,19 @@ public final class OperadorControlador {
 
             if (controlador.hayRegistroSinConfirmar()) {
                 registroSinConfirmar = true;
-                estado.setText("El registro de una orden sigue sin confirmar. "
-                        + "Verifica tus órdenes antes de volver a enviarla.");
+                estado.setText("");
             } else if (controlador.requiereIniciarSesion()) {
                 sesion = null;
                 llavesPreparadas = false;
-                estado.setText("La sesión ya no es válida. Inicia sesión de nuevo.");
+                estado.setText("");
             } else {
                 Folio folio = controlador.getFolioRegistrado();
                 if (folio != null) {
-                    estado.setText("Orden registrada con folio " + folio
-                            + ". Estado: PENDIENTE.");
+                    estado.setText("");
                 }
             }
         } catch (IOException | IllegalArgumentException excepcion) {
-            estado.setText("No se pudo abrir el formulario de la orden.");
+            Alertas.error(estado, "No se pudo abrir el formulario de la orden.");
         } finally {
             actualizarControlesLlaves();
         }
@@ -278,12 +279,12 @@ public final class OperadorControlador {
         try {
             if (contrasena.length < 12) {
                 Arrays.fill(contrasena, '\0');
-                estadoLlaves.setText("La contraseña debe tener al menos 12 caracteres.");
+                Alertas.advertencia(estadoLlaves, "La contraseña debe tener al menos 12 caracteres.");
                 return;
             }
             if (crearArchivo && !Arrays.equals(contrasena, confirmacion)) {
                 Arrays.fill(contrasena, '\0');
-                estadoLlaves.setText("Las contraseñas no coinciden. Escríbelas de nuevo.");
+                Alertas.advertencia(estadoLlaves, "Las contraseñas no coinciden. Escríbelas de nuevo.");
                 return;
             }
         } finally {
@@ -381,7 +382,8 @@ public final class OperadorControlador {
     private void terminarPreparacion(String mensaje, boolean preparadas) {
         preparacionEnCurso = false;
         llavesPreparadas = preparadas;
-        estadoLlaves.setText(mensaje);
+        Alertas.mostrar(estadoLlaves, preparadas ? javafx.scene.control.Alert.AlertType.INFORMATION
+                : javafx.scene.control.Alert.AlertType.ERROR, mensaje);
         actualizarControlesLlaves();
     }
 
@@ -391,7 +393,7 @@ public final class OperadorControlador {
         }
         if (sesion == null || sesion.haExpirado()) {
             limpiarContrasenas();
-            estadoLlaves.setText("La sesión venció. Cierra sesión e ingresa de nuevo.");
+            Alertas.advertencia(estadoLlaves, "La sesión venció. Cierra sesión e ingresa de nuevo.");
             actualizarControlesLlaves();
             return false;
         }
@@ -482,13 +484,17 @@ public final class OperadorControlador {
             Parent vista = cargador.load();
             LoginControlador controlador = cargador.getController();
             controlador.configurar(conexion, llavePublicaServidor);
-            controlador.mostrarEstado(mensaje);
+            if ("Sesión cerrada.".equals(mensaje)) {
+                controlador.mostrarEstado(mensaje);
+            } else {
+                controlador.mostrarAdvertencia(mensaje);
+            }
 
             Stage ventana = (Stage) estado.getScene().getWindow();
             ventana.setScene(new Scene(vista));
             ventana.setTitle("SecureVault - Inicio de sesión");
         } catch (IOException excepcion) {
-            estado.setText(mensaje + " No se pudo abrir el inicio de sesión. "
+            Alertas.error(estado, mensaje + " No se pudo abrir el inicio de sesión. "
                     + "Pulsa Cerrar sesión para intentarlo de nuevo.");
         } finally {
             cierreEnCurso = false;

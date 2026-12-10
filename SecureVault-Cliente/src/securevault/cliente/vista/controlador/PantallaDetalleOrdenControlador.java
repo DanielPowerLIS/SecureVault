@@ -31,6 +31,7 @@ import securevault.cliente.operador.ExcepcionConsultaOrdenes;
 import securevault.cliente.operador.GuardadorDocumentoRespaldo;
 import securevault.cliente.operador.ServicioConsultaDetalleOrden;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.DetalleOrden;
 import securevault.comun.dominio.DocumentoRespaldo;
@@ -127,9 +128,11 @@ public class PantallaDetalleOrdenControlador implements Initializable {
         botonVolver.setText(soloPendientes ? "Volver a pendientes" : "Volver a Mis órdenes");
         borrarDetalle();
         sesionRechazada = sesion.haExpirado();
-        estado.setText(sesionRechazada
-                ? "La sesión venció. Inicia sesión de nuevo."
-                : "Se consultará el detalle de la orden " + folio + ".");
+        if (sesionRechazada) {
+            Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo.");
+        } else {
+            estado.setText("Se consultará el detalle de la orden " + folio + ".");
+        }
         actualizarControles();
     }
 
@@ -196,10 +199,13 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             valorBeneficiario.setText(resumen.getBeneficiario().toString());
             valorDescripcion.setText(resumen.getDescripcion().toString());
             tablaDocumentos.getItems().setAll(detalle.getDocumentos().getDocumentos());
-            estado.setText(decisionBloqueada ? "La decisión anterior de este folio sigue sin confirmar. "
-                    + "Puedes consultar los documentos, pero no volver a enviar una decisión durante esta sesión."
-                    : "Firma y hashes verificados. Documentos: " + detalle.getDocumentos().getCantidad()
-                    + ". Selecciona uno para descargarlo.");
+            if (decisionBloqueada) {
+                Alertas.advertencia(estado, "La decisión anterior de este folio sigue sin confirmar. "
+                        + "Puedes consultar los documentos, pero no volver a enviar una decisión durante esta sesión.");
+            } else {
+                Alertas.informacion(estado, "Firma y hashes verificados. Documentos: "
+                        + detalle.getDocumentos().getCantidad() + ".");
+            }
             actualizarControles();
         });
         consulta.setOnFailed(evento -> {
@@ -213,17 +219,17 @@ public class PantallaDetalleOrdenControlador implements Initializable {
                 CodigoError codigo = ((ExcepcionConsultaOrdenes) causa).getCodigoError();
                 sesionRechazada = codigo == CodigoError.TOKEN_INVALIDO;
                 if (codigo == CodigoError.ORDEN_NO_DISPONIBLE) {
-                    estado.setText("La orden ya no está disponible para tu sesión.");
+                    Alertas.advertencia(estado, "La orden ya no está disponible para tu sesión.");
                 } else if (codigo == CodigoError.INTEGRIDAD_ORDEN_INVALIDA) {
-                    estado.setText("El servidor no pudo verificar la integridad de la orden.");
+                    Alertas.error(estado, "El servidor no pudo verificar la integridad de la orden.");
                 } else {
-                    estado.setText(causa.getMessage());
+                    Alertas.advertencia(estado, causa.getMessage());
                 }
             } else if (causa instanceof IllegalStateException) {
                 sesionRechazada = true;
-                estado.setText("La sesión venció. Inicia sesión de nuevo.");
+                Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo.");
             } else {
-                estado.setText("No se pudo obtener un detalle válido. "
+                Alertas.error(estado, "No se pudo obtener un detalle válido. "
                         + (soloPendientes ? "Vuelve a pendientes" : "Vuelve a Mis órdenes")
                         + " para intentarlo de nuevo.");
             }
@@ -275,7 +281,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             if (ventanaCerrada || !validarSesionActual()) {
                 return;
             }
-            estado.setText("Documento guardado: " + destino.getFileName());
+            Alertas.informacion(estado, "Documento guardado: " + destino.getFileName());
             actualizarControles();
         });
         descarga.setOnFailed(evento -> {
@@ -283,7 +289,9 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             if (ventanaCerrada) {
                 return;
             }
-            estado.setText(descarga.getException() instanceof FileAlreadyExistsException
+            Alertas.mostrar(estado, descarga.getException() instanceof FileAlreadyExistsException
+                    ? javafx.scene.control.Alert.AlertType.WARNING : javafx.scene.control.Alert.AlertType.ERROR,
+                    descarga.getException() instanceof FileAlreadyExistsException
                     ? "El archivo ya existe. Selecciona otro nombre para conservar ambos archivos."
                     : "No se pudo guardar el documento. Revisa la carpeta y vuelve a intentarlo.");
             actualizarControles();
@@ -326,7 +334,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             sesionRechazada = sesionRechazada || controlador.requiereIniciarSesion();
             regresarAPendientes = actualizarPendientes || sesionRechazada;
         } catch (IOException | IllegalArgumentException excepcion) {
-            estado.setText("No se pudo abrir la ventana de decisión.");
+            Alertas.error(estado, "No se pudo abrir la ventana de decisión.");
         } finally {
             decisionAbierta = false;
             actualizarControles();
@@ -338,7 +346,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
         if (sesion == null || sesionRechazada || sesion.haExpirado()) {
             sesionRechazada = sesion != null;
             borrarDetalle();
-            estado.setText("La sesión venció. Inicia sesión de nuevo.");
+            Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo.");
             actualizarControles();
             return false;
         }

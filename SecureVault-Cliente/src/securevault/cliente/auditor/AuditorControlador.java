@@ -19,10 +19,12 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.Button;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.vista.controlador.LoginControlador;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
@@ -55,6 +57,21 @@ public final class AuditorControlador {
     @FXML
     private Label estado;
 
+    @FXML
+    private Button botonAnterior;
+
+    @FXML
+    private Button botonSiguiente;
+
+    @FXML
+    private Label pagina;
+
+    private final List<Long> cursores = new ArrayList<>();
+    private int indicePagina;
+    private long ultimoEvento;
+    private boolean hayMas;
+    private boolean modoAuditoria;
+
     private ConexionServidor conexion;
     private PublicKey llavePublicaServidor;
     private String token;
@@ -67,6 +84,7 @@ public final class AuditorControlador {
         this.llavePublicaServidor =
                 Objects.requireNonNull(llavePublicaServidor);
         this.token = Objects.requireNonNull(token);
+        Alertas.informacion(estado, "Sesión iniciada correctamente.");
     }
 
     public void mostrarRegistros(List<RegistroBitacora> registros) {
@@ -74,11 +92,13 @@ public final class AuditorControlador {
     }
 
     public void mostrarEstado(String mensaje) {
-        estado.setText(Objects.requireNonNull(mensaje));
+        Alertas.informacion(estado, Objects.requireNonNull(mensaje));
     }
 
     @FXML
     private void initialize() {
+        cursores.add(0L);
+        actualizarControles();
         columnaFecha.setCellValueFactory(celda ->
                 new ReadOnlyStringWrapper(celda.getValue().getFecha()));
         columnaUsuario.setCellValueFactory(celda ->
@@ -96,101 +116,140 @@ public final class AuditorControlador {
 
     @FXML
     private void consultarBitacora() {
-        if (!dependenciasConfiguradas()) {
-            mostrarEstado("La conexión o la sesión no está configurada.");
-            return;
-        }
-
-        try {
-            Mensaje respuesta = conexion.enviar(crearPeticion(
-                    TipoMensaje.CONSULTAR_BITACORA));
-            if (!esRespuestaExitosa(respuesta)) {
-                mostrarError(respuesta);
-                return;
-            }
-
-            int cantidad = leerCantidad(respuesta);
-            List<RegistroBitacora> registros = new ArrayList<>();
-            for (int indice = 0; indice < cantidad; indice++) {
-                String prefijo = "evento." + indice + ".";
-                long eventoId = Long.parseLong(
-                        respuesta.getCampo(prefijo + "eventoId"));
-                long fechaEpochMs = Long.parseLong(
-                        respuesta.getCampo(prefijo + "fechaEpochMs"));
-                String usuarioId = respuesta.getCampo(prefijo + "usuarioId");
-
-                registros.add(new RegistroBitacora(
-                        eventoId,
-                        formatearFecha(fechaEpochMs),
-                        formatearUsuario(usuarioId),
-                        respuesta.getCampo(prefijo + "accion"),
-                        respuesta.getCampo(prefijo + "resultado"),
-                        respuesta.getCampo(prefijo + "detalle")));
-            }
-
-            mostrarRegistros(registros);
-            mostrarEstado("Eventos consultados: " + cantidad);
-        } catch (IOException | RuntimeException excepcion) {
-            mostrarEstado("No se pudo consultar la bitácora.");
-        }
+        cargarPagina(0, 0, false, false);
     }
 
     @FXML
     private void auditarIntegridad() {
+        cargarPagina(cursores.get(indicePagina), indicePagina, true, true);
+    }
+
+    @FXML
+    private void paginaAnterior() {
+        if (indicePagina > 0) {
+            cargarPagina(cursores.get(indicePagina - 1), indicePagina - 1, modoAuditoria, false);
+        }
+    }
+
+    @FXML
+    private void paginaSiguiente() {
+        if (hayMas) {
+            cargarPagina(ultimoEvento, indicePagina + 1, modoAuditoria, false);
+        }
+    }
+
+    private void cargarPagina(long posterior, int indice, boolean auditar, boolean anunciar) {
         if (!dependenciasConfiguradas()) {
-            mostrarEstado("La conexión o la sesión no está configurada.");
+            Alertas.error(estado, "La conexión o la sesión no está configurada.");
             return;
         }
-
         try {
-            Mensaje respuesta = conexion.enviar(crearPeticion(
-                    TipoMensaje.EJECUTAR_AUDITORIA));
+            TipoMensaje tipo = auditar ? TipoMensaje.EJECUTAR_AUDITORIA : TipoMensaje.CONSULTAR_BITACORA;
+            Map<String, String> campos = new LinkedHashMap<>(crearPeticion(tipo).getCampos());
+            campos.put("eventoPosterior", Long.toString(posterior));
+            Mensaje respuesta = conexion.enviar(new Mensaje(tipo, campos));
             if (!esRespuestaExitosa(respuesta)) {
                 mostrarError(respuesta);
                 return;
             }
-
-            Map<Long, RegistroBitacora> registrosExistentes =
-                    new HashMap<>();
-            for (RegistroBitacora registro : tabla.getItems()) {
-                registrosExistentes.put(registro.getEventoId(), registro);
-            }
-
             int cantidad = leerCantidad(respuesta);
-            List<RegistroBitacora> auditados = new ArrayList<>();
-            for (int indice = 0; indice < cantidad; indice++) {
-                String prefijo = "auditoria." + indice + ".";
-                long eventoId = Long.parseLong(
-                        respuesta.getCampo(prefijo + "eventoId"));
-                long fechaEpochMs = Long.parseLong(
-                        respuesta.getCampo(prefijo + "fechaEpochMs"));
-                String usuarioId = respuesta.getCampo(prefijo + "usuarioId");
-                String accion = respuesta.getCampo(prefijo + "accion");
-                EstadoIntegridad estadoIntegridad = EstadoIntegridad.valueOf(
-                        respuesta.getCampo(prefijo + "estado"));
-                String detalleAuditoria =
-                        respuesta.getCampo(prefijo + "detalle");
-
-                RegistroBitacora registro = registrosExistentes.get(eventoId);
-                if (registro == null) {
-                    registro = new RegistroBitacora(
-                            eventoId,
-                            formatearFecha(fechaEpochMs),
-                            formatearUsuario(usuarioId),
-                            accion,
-                            "",
-                            "");
-                }
-                registro.aplicarResultadoAuditoria(
-                        estadoIntegridad, detalleAuditoria);
-                auditados.add(registro);
+            String valorHayMas = respuesta.getCampo("hayMas");
+            if (!"true".equals(valorHayMas) && !"false".equals(valorHayMas)) {
+                throw new IllegalArgumentException("La información de la página no es válida.");
             }
-
-            mostrarRegistros(auditados);
-            mostrarEstado("Auditoría completada: " + cantidad + " eventos.");
+            boolean siguiente = Boolean.parseBoolean(valorHayMas);
+            long ultimo = Long.parseLong(respuesta.getCampo("ultimoEventoId"));
+            if ((cantidad == 0 && ultimo != posterior) || (siguiente && cantidad != 8)) {
+                throw new IllegalArgumentException("La información de la página no es válida.");
+            }
+            int totalAuditados = 0;
+            int totalCorrompidos = 0;
+            if (auditar) {
+                totalAuditados = Integer.parseInt(respuesta.getCampo("totalAuditados"));
+                totalCorrompidos = Integer.parseInt(respuesta.getCampo("totalCorrompidos"));
+                if (totalAuditados < cantidad || totalCorrompidos < 0 || totalCorrompidos > totalAuditados) {
+                    throw new IllegalArgumentException("El resumen de auditoría no es válido.");
+                }
+            }
+            Map<Long, RegistroBitacora> existentes = new HashMap<>();
+            for (RegistroBitacora registro : tabla.getItems()) {
+                existentes.put(registro.getEventoId(), registro);
+            }
+            List<RegistroBitacora> registros = new ArrayList<>();
+            Map<Long, String> detallesAuditoria = new HashMap<>();
+            long anterior = posterior;
+            for (int numero = 0; numero < cantidad; numero++) {
+                String prefijo = (auditar ? "auditoria." : "evento.") + numero + ".";
+                long eventoId = Long.parseLong(respuesta.getCampo(prefijo + "eventoId"));
+                if (eventoId <= anterior) {
+                    throw new IllegalArgumentException("El orden de los eventos no es válido.");
+                }
+                anterior = eventoId;
+                long fecha = Long.parseLong(respuesta.getCampo(prefijo + "fechaEpochMs"));
+                String usuario = formatearUsuario(respuesta.getCampo(prefijo + "usuarioId"));
+                String accion = respuesta.getCampo(prefijo + "accion");
+                RegistroBitacora registro;
+                if (auditar) {
+                    registro = new RegistroBitacora(eventoId, formatearFecha(fecha), usuario,
+                            accion, "", "");
+                    EstadoIntegridad integridad = EstadoIntegridad.valueOf(respuesta.getCampo(prefijo + "estado"));
+                    if (integridad == EstadoIntegridad.SIN_AUDITAR) {
+                        throw new IllegalArgumentException("El estado de auditoría no es válido.");
+                    }
+                    registro.aplicarResultadoAuditoria(integridad, respuesta.getCampo(prefijo + "detalle"));
+                    detallesAuditoria.put(eventoId, respuesta.getCampo(prefijo + "detalle"));
+                } else {
+                    registro = new RegistroBitacora(eventoId, formatearFecha(fecha), usuario, accion,
+                            respuesta.getCampo(prefijo + "resultado"), respuesta.getCampo(prefijo + "detalle"));
+                }
+                registros.add(registro);
+            }
+            if (anterior != ultimo) {
+                throw new IllegalArgumentException("El último evento de la página no es válido.");
+            }
+            if (auditar) {
+                for (int numero = 0; numero < registros.size(); numero++) {
+                    RegistroBitacora nuevo = registros.get(numero);
+                    RegistroBitacora existente = existentes.get(nuevo.getEventoId());
+                    if (existente != null) {
+                        existente.aplicarResultadoAuditoria(nuevo.getEstado(),
+                                detallesAuditoria.get(nuevo.getEventoId()));
+                        registros.set(numero, existente);
+                    }
+                }
+            }
+            mostrarRegistros(registros);
+            while (cursores.size() > indice) {
+                cursores.remove(cursores.size() - 1);
+            }
+            cursores.add(posterior);
+            indicePagina = indice;
+            ultimoEvento = ultimo;
+            hayMas = siguiente;
+            modoAuditoria = auditar;
+            actualizarControles();
+            estado.setText(auditar
+                    ? "Auditoría de " + totalAuditados + " eventos. Alterados: " + totalCorrompidos
+                            + ". En esta página: " + cantidad + "."
+                    : "Eventos en esta página: " + cantidad + ".");
+            if (auditar && anunciar) {
+                if (totalCorrompidos > 0) {
+                    Alertas.error(estado, "Auditoría completada: se detectaron " + totalCorrompidos
+                            + " registros con integridad alterada. Revisa las páginas de resultados.");
+                } else {
+                    Alertas.informacion(estado, "Auditoría completada: " + totalAuditados + " eventos verificados.");
+                }
+            }
         } catch (IOException | RuntimeException excepcion) {
-            mostrarEstado("No se pudo procesar el resultado de auditoría.");
+            Alertas.error(estado, auditar ? "No se pudo procesar el resultado de auditoría."
+                    : "No se pudo consultar la bitácora.");
         }
+    }
+
+    private void actualizarControles() {
+        botonAnterior.setDisable(indicePagina == 0);
+        botonSiguiente.setDisable(!hayMas);
+        pagina.setText("Página " + (indicePagina + 1));
     }
 
     /** Revoca el token en el servidor y regresa a la pantalla de inicio de sesión. */
@@ -216,7 +275,7 @@ public final class AuditorControlador {
         try {
             mostrarPantallaLogin(mensaje);
         } catch (IOException excepcion) {
-            mostrarEstado("No se pudo abrir el inicio de sesión.");
+            Alertas.error(estado, "No se pudo abrir el inicio de sesión.");
         }
     }
 
@@ -228,7 +287,11 @@ public final class AuditorControlador {
 
         LoginControlador controlador = cargador.getController();
         controlador.configurar(conexion, llavePublicaServidor);
-        controlador.mostrarEstado(mensaje);
+        if ("Sesión cerrada.".equals(mensaje)) {
+                controlador.mostrarEstado(mensaje);
+            } else {
+                controlador.mostrarAdvertencia(mensaje);
+            }
 
         Stage ventana = (Stage) tabla.getScene().getWindow();
         ventana.setTitle("SecureVault - Inicio de sesión");
@@ -252,36 +315,36 @@ public final class AuditorControlador {
 
     private int leerCantidad(Mensaje respuesta) {
         int cantidad = Integer.parseInt(respuesta.getCampo("cantidad"));
-        if (cantidad < 0) {
+        if (cantidad < 0 || cantidad > 8) {
             throw new IllegalArgumentException(
-                    "La cantidad de eventos no puede ser negativa.");
+                    "La cantidad de eventos debe estar entre cero y ocho.");
         }
         return cantidad;
     }
 
     private void mostrarError(Mensaje respuesta) {
         if (respuesta == null) {
-            mostrarEstado("El proxy no devolvió una respuesta.");
+            Alertas.error(estado, "El proxy no devolvió una respuesta.");
             return;
         }
         if (respuesta.getTipo() != TipoMensaje.RESPUESTA_ERROR) {
-            mostrarEstado("El servidor devolvió una respuesta inesperada.");
+            Alertas.error(estado, "El servidor devolvió una respuesta inesperada.");
             return;
         }
 
         CodigoError codigo = respuesta.getCodigoError();
         switch (codigo) {
             case TOKEN_INVALIDO:
-                mostrarEstado("La sesión venció. Inicia sesión de nuevo.");
+                Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo.");
                 break;
             case PERMISO_DENEGADO:
-                mostrarEstado("Tu rol no permite consultar la bitácora.");
+                Alertas.error(estado, "Tu rol no permite consultar la bitácora.");
                 break;
             case TIPO_NO_SOPORTADO:
-                mostrarEstado("El servidor todavía no atiende esta operación.");
+                Alertas.advertencia(estado, "El servidor todavía no atiende esta operación.");
                 break;
             default:
-                mostrarEstado("No se pudo completar la operación.");
+                Alertas.error(estado, "No se pudo completar la operación.");
                 break;
         }
     }

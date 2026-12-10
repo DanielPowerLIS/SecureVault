@@ -28,6 +28,7 @@ import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 import securevault.cliente.autorizador.ServicioDecisionOrden.DecisionPendiente;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.seguridad.PreparadorLlavesUsuario;
 import securevault.cliente.seguridad.ServicioRegistroLlavePublica;
 import securevault.cliente.seguridad.SesionUsuario;
@@ -192,11 +193,11 @@ public final class DecisionOrdenControlador {
         boolean entregada = false;
         try {
             if (archivo == null || clave.length < 12) {
-                estado.setText("Selecciona un archivo y escribe una contraseña de al menos 12 caracteres.");
+                Alertas.advertencia(estado, "Selecciona un archivo y escribe una contraseña de al menos 12 caracteres.");
                 return;
             }
             if (crearArchivo && !Arrays.equals(clave, confirmacion)) {
-                estado.setText("Las contraseñas del archivo nuevo no coinciden.");
+                Alertas.advertencia(estado, "Las contraseñas del archivo nuevo no coinciden.");
                 return;
             }
             DecisionOrden decision = new DecisionOrden(estadoDeseado, motivo.getText());
@@ -242,7 +243,7 @@ public final class DecisionOrdenControlador {
                 String motivoFirmado = pendiente.getDecision().getMotivoDecision();
                 decisionFirmada.setText("Decisión firmada: " + pendiente.getDecision().getEstadoFinal().name()
                         + (motivoFirmado.isEmpty() ? ". Motivo no indicado." : ". Motivo: " + motivoFirmado));
-                estado.setText("Código enviado. Ingresa los seis dígitos con el teclado de la pantalla para confirmar esta decisión.");
+                Alertas.informacion(estado, "Código enviado. Ingresa los seis dígitos con el teclado de la pantalla para confirmar esta decisión.");
                 programarCaducidad();
                 actualizarControles();
             });
@@ -254,7 +255,7 @@ public final class DecisionOrdenControlador {
             iniciarTarea(tarea, "securevault-preparar-decision");
             entregada = true;
         } catch (IllegalArgumentException excepcion) {
-            estado.setText("El motivo es obligatorio al rechazar y no puede superar 500 caracteres.");
+            Alertas.advertencia(estado, "El motivo es obligatorio al rechazar y no puede superar 500 caracteres.");
         } finally {
             Arrays.fill(confirmacion, '\0');
             if (!entregada) { Arrays.fill(clave, '\0'); }
@@ -319,7 +320,7 @@ public final class DecisionOrdenControlador {
             estadoConfirmado = tarea.getValue(); actualizarPendientes = true;
             descartarPendiente(); limpiarSecretos(); caducidad.stop();
             if (!ventanaCerrada) {
-                estado.setText("Decisión confirmada. La orden quedó " + estadoConfirmado.name() + ".");
+                Alertas.informacion(estado, "Decisión confirmada. La orden quedó " + estadoConfirmado.name() + ".");
                 botonVolver.setText("Volver a pendientes"); actualizarControles();
             }
         });
@@ -336,7 +337,7 @@ public final class DecisionOrdenControlador {
         if (causa instanceof ExcepcionDecisionNoConfirmada) {
             resultadoSinConfirmar = true; actualizarPendientes = true;
             descartarPendiente(); caducidad.stop();
-            estado.setText(causa.getMessage() + " No se permitirá otro envío de este folio durante esta sesión.");
+            Alertas.advertencia(estado, causa.getMessage() + " No se permitirá otro envío de este folio durante esta sesión.");
             botonVolver.setText("Volver a pendientes");
         } else if (causa instanceof ExcepcionDecisionOrden) {
             CodigoError error = ((ExcepcionDecisionOrden) causa).getCodigoError();
@@ -349,21 +350,21 @@ public final class DecisionOrdenControlador {
                     && !pendiente.haExpirado() && !sesionRechazada) {
                 if (++intentos >= 5) {
                     descartarPendiente();
-                    estado.setText("Se agotaron los intentos. Introduce de nuevo la contraseña para solicitar otro código.");
-                } else { estado.setText(causa.getMessage()); }
+                    Alertas.advertencia(estado, "Se agotaron los intentos. Introduce de nuevo la contraseña para solicitar otro código.");
+                } else { Alertas.advertencia(estado, causa.getMessage()); }
             } else {
-                descartarPendiente(); estado.setText(causa.getMessage());
+                descartarPendiente(); Alertas.error(estado, causa.getMessage());
             }
         } else if (causa instanceof IllegalStateException || sesion.haExpirado()) {
             if (sesion.haExpirado()) { sesionRechazada = true; }
             descartarPendiente();
-            estado.setText(sesionRechazada ? "La sesión venció. Inicia sesión de nuevo."
+            Alertas.advertencia(estado, sesionRechazada ? "La sesión venció. Inicia sesión de nuevo."
                     : "El código ya no está disponible. Solicita uno nuevo.");
         } else if (causa instanceof GeneralSecurityException) {
-            descartarPendiente(); estado.setText("No se pudo verificar el archivo o firmar la decisión. Revisa tu archivo de firma.");
+            descartarPendiente(); Alertas.error(estado, "No se pudo verificar el archivo o firmar la decisión. Revisa tu archivo de firma.");
         } else {
             descartarPendiente();
-            estado.setText("No se pudo preparar la firma o solicitar el código. Revisa el archivo, la contraseña y la conexión."
+            Alertas.error(estado, "No se pudo preparar la firma o solicitar el código. Revisa el archivo, la contraseña y la conexión."
                     + (crearArchivo ? "" : " Conserva el mismo archivo para volver a intentarlo."));
         }
         programarCaducidad(); actualizarControles();
@@ -392,7 +393,7 @@ public final class DecisionOrdenControlador {
             if (sesion != null) {
                 sesionRechazada = true; limpiarSecretos();
                 if (!operacionEnCurso) { descartarPendiente(); }
-                estado.setText("La sesión venció. Inicia sesión de nuevo."); actualizarControles();
+                Alertas.advertencia(estado, "La sesión venció. Inicia sesión de nuevo."); actualizarControles();
             }
             return false;
         }
@@ -418,7 +419,7 @@ public final class DecisionOrdenControlador {
 
     private void vencerCodigo() {
         descartarPendiente(); limpiarSecretos();
-        estado.setText("El código venció. Introduce de nuevo la contraseña para solicitar otro.");
+        Alertas.advertencia(estado, "El código venció. Introduce de nuevo la contraseña para solicitar otro.");
         programarCaducidad(); actualizarControles();
     }
 

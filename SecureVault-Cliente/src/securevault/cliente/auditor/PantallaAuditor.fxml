@@ -7,7 +7,7 @@
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.text.Font?>
 
-<AnchorPane id="AnchorPane" prefHeight="450.0" prefWidth="700.0" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="securevault.cliente.auditor.AuditorControlador">
+<AnchorPane id="AnchorPane" prefHeight="500.0" prefWidth="700.0" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="securevault.cliente.auditor.AuditorControlador">
    <children>
       <Label layoutX="20.0" layoutY="22.0" text="Bitácora de seguridad" textFill="#323232" AnchorPane.leftAnchor="20.0" AnchorPane.topAnchor="22.0">
          <font>
@@ -16,7 +16,7 @@
       </Label>
       <Button layoutX="430.0" layoutY="22.0" mnemonicParsing="false" onAction="#consultarBitacora" text="Consultar" AnchorPane.rightAnchor="180.0" AnchorPane.topAnchor="22.0" />
       <Button layoutX="550.0" layoutY="22.0" mnemonicParsing="false" onAction="#auditarIntegridad" text="Auditar integridad" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="22.0" />
-      <TableView fx:id="tabla" layoutX="20.0" layoutY="65.0" prefHeight="330.0" prefWidth="660.0" AnchorPane.bottomAnchor="55.0" AnchorPane.leftAnchor="20.0" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="65.0">
+      <TableView fx:id="tabla" layoutX="20.0" layoutY="65.0" prefHeight="330.0" prefWidth="660.0" AnchorPane.bottomAnchor="90.0" AnchorPane.leftAnchor="20.0" AnchorPane.rightAnchor="20.0" AnchorPane.topAnchor="65.0">
         <columns>
           <TableColumn fx:id="columnaFecha" prefWidth="125.0" text="Fecha" />
           <TableColumn fx:id="columnaUsuario" prefWidth="85.0" text="Usuario" />
@@ -25,7 +25,10 @@
           <TableColumn fx:id="columnaDetalle" prefWidth="185.0" text="Detalle" />
         </columns>
       </TableView>
-      <Label fx:id="estado" layoutX="20.0" layoutY="410.0" textFill="#323232" AnchorPane.bottomAnchor="22.0" AnchorPane.leftAnchor="20.0" />
+      <Label fx:id="estado" layoutX="20.0" layoutY="410.0" textFill="#323232" AnchorPane.bottomAnchor="58.0" AnchorPane.leftAnchor="20.0" />
+      <Button fx:id="botonAnterior" mnemonicParsing="false" onAction="#paginaAnterior" text="Anterior" AnchorPane.bottomAnchor="18.0" AnchorPane.leftAnchor="20.0" />
+      <Label fx:id="pagina" text="Página 1" AnchorPane.bottomAnchor="23.0" AnchorPane.leftAnchor="105.0" />
+      <Button fx:id="botonSiguiente" mnemonicParsing="false" onAction="#paginaSiguiente" text="Siguiente" AnchorPane.bottomAnchor="18.0" AnchorPane.leftAnchor="175.0" />
       <Button layoutX="584.0" layoutY="407.0" mnemonicParsing="false" onAction="#cerrarSesion" text="Cerrar sesión" AnchorPane.bottomAnchor="18.0" AnchorPane.rightAnchor="20.0" />
    </children>
 </AnchorPane>

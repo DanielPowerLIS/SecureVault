@@ -22,6 +22,7 @@ import javafx.stage.Stage;
 import javafx.stage.Modality;
 import javafx.stage.WindowEvent;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.vista.controlador.PantallaDetalleOrdenControlador;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.ResumenOrden;
@@ -92,9 +93,11 @@ public final class ConsultaOrdenesControlador {
             throw new IllegalArgumentException("Se requiere una sesión de operador.");
         }
         sesionRechazada = sesion.haExpirado();
-        estadoConsulta.setText(sesionRechazada
-                ? "La sesión venció. Inicia sesión de nuevo."
-                : "Las órdenes se muestran por folio ascendente.");
+        if (sesionRechazada) {
+            Alertas.advertencia(estadoConsulta, "La sesión venció. Inicia sesión de nuevo.");
+        } else {
+            estadoConsulta.setText("Las órdenes se muestran por folio ascendente.");
+        }
         actualizarControles();
     }
 
@@ -139,7 +142,7 @@ public final class ConsultaOrdenesControlador {
         if (sesion.haExpirado()) {
             sesionRechazada = true;
             borrarPagina();
-            estadoConsulta.setText("La sesión venció. Inicia sesión de nuevo.");
+            Alertas.advertencia(estadoConsulta, "La sesión venció. Inicia sesión de nuevo.");
             actualizarControles();
             return;
         }
@@ -158,7 +161,7 @@ public final class ConsultaOrdenesControlador {
             PaginaOrdenes paginaRecibida = consulta.getValue();
             if (movimiento == Movimiento.AVANZAR && paginaRecibida.getOrdenes().isEmpty()) {
                 siguientesAgotados = true;
-                estadoConsulta.setText("No hay más órdenes después de esta página.");
+                Alertas.informacion(estadoConsulta, "No hay más órdenes después de esta página.");
             } else {
                 if (movimiento == Movimiento.ACTUALIZAR) {
                     cursoresAnteriores.clear();
@@ -189,13 +192,13 @@ public final class ConsultaOrdenesControlador {
                 if (sesionRechazada || accesoDenegado) {
                     borrarPagina();
                 }
-                estadoConsulta.setText(causa.getMessage());
+                Alertas.advertencia(estadoConsulta, causa.getMessage());
             } else if (causa instanceof IllegalStateException) {
                 sesionRechazada = true;
                 borrarPagina();
-                estadoConsulta.setText("La sesión venció. Inicia sesión de nuevo.");
+                Alertas.advertencia(estadoConsulta, "La sesión venció. Inicia sesión de nuevo.");
             } else {
-                estadoConsulta.setText("No se pudo completar la consulta."
+                Alertas.error(estadoConsulta, "No se pudo completar la consulta."
                         + (paginaActual == null ? "" : " Se conserva la última página consultada."));
             }
             actualizarControles();
@@ -213,7 +216,7 @@ public final class ConsultaOrdenesControlador {
         if (sesion.haExpirado()) {
             sesionRechazada = true;
             borrarPagina();
-            estadoConsulta.setText("La sesión venció. Inicia sesión de nuevo.");
+            Alertas.advertencia(estadoConsulta, "La sesión venció. Inicia sesión de nuevo.");
             actualizarControles();
             return;
         }
@@ -239,10 +242,10 @@ public final class ConsultaOrdenesControlador {
             if (controlador.requiereIniciarSesion()) {
                 sesionRechazada = true;
                 borrarPagina();
-                estadoConsulta.setText("La sesión ya no es válida. Inicia sesión de nuevo.");
+                estadoConsulta.setText("");
             }
         } catch (IOException excepcion) {
-            estadoConsulta.setText("No se pudo abrir el detalle de la orden. Se conserva la página consultada.");
+            Alertas.error(estadoConsulta, "No se pudo abrir el detalle de la orden. Se conserva la página consultada.");
         } finally {
             detalleAbierto = false;
             actualizarControles();

@@ -25,6 +25,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
@@ -94,9 +95,11 @@ public final class NuevaOrdenControlador {
             throw new IllegalArgumentException("Se requiere una sesión de operador.");
         }
         archivoFirmaMostrado.setText("Archivo de firma: " + archivoFirma.getFileName());
-        estadoOrden.setText(sesion.haExpirado()
-                ? "La sesión venció. Inicia sesión de nuevo."
-                : "Completa los datos y agrega entre 1 y 5 documentos de respaldo.");
+        if (sesion.haExpirado()) {
+            Alertas.advertencia(estadoOrden, "La sesión venció. Inicia sesión de nuevo.");
+        } else {
+            estadoOrden.setText("Completa los datos y agrega entre 1 y 5 documentos de respaldo.");
+        }
         actualizarControles();
     }
 
@@ -150,7 +153,7 @@ public final class NuevaOrdenControlador {
                 seleccionCompleta.add(normalizada);
             }
             if (seleccionCompleta.size() > DocumentosRespaldo.CANTIDAD_MAXIMA) {
-                estadoOrden.setText("Solo puedes agregar hasta 5 documentos. Selecciona menos archivos.");
+                Alertas.advertencia(estadoOrden, "Solo puedes agregar hasta 5 documentos. Selecciona menos archivos.");
                 return;
             }
         }
@@ -196,7 +199,7 @@ public final class NuevaOrdenControlador {
             }
         } catch (IllegalArgumentException excepcion) {
             Arrays.fill(contrasena, '\0');
-            estadoOrden.setText(excepcion.getMessage());
+            Alertas.advertencia(estadoOrden, excepcion.getMessage());
             return;
         }
 
@@ -230,7 +233,7 @@ public final class NuevaOrdenControlador {
             } else {
                 folioRegistrado = new Folio(Long.parseLong(
                         respuesta.getCampo(CamposOrden.CAMPO_ORDEN_ID)));
-                estadoOrden.setText("Orden registrada. Folio: "
+                Alertas.informacion(estadoOrden, "Orden registrada. Folio: "
                         + folioRegistrado + ". Estado: PENDIENTE.");
             }
             actualizarControles();
@@ -240,18 +243,18 @@ public final class NuevaOrdenControlador {
             Throwable causa = envio.getException();
             if (causa instanceof ExcepcionRegistroNoConfirmado) {
                 registroSinConfirmar = true;
-                estadoOrden.setText(causa.getMessage());
+                Alertas.advertencia(estadoOrden, causa.getMessage());
             } else if (causa instanceof IllegalArgumentException) {
-                estadoOrden.setText(causa.getMessage());
+                Alertas.advertencia(estadoOrden, causa.getMessage());
             } else if (causa instanceof IllegalStateException) {
                 sesionRechazada = true;
-                estadoOrden.setText("La sesión venció. Inicia sesión de nuevo.");
+                Alertas.advertencia(estadoOrden, "La sesión venció. Inicia sesión de nuevo.");
             } else if (causa instanceof IOException
                     || causa instanceof GeneralSecurityException) {
-                estadoOrden.setText("No se pudo preparar la orden. Revisa los documentos, "
+                Alertas.error(estadoOrden, "No se pudo preparar la orden. Revisa los documentos, "
                         + "el archivo de firma y su contraseña.");
             } else {
-                estadoOrden.setText("No se pudo preparar la orden.");
+                Alertas.error(estadoOrden, "No se pudo preparar la orden.");
             }
             actualizarControles();
         });
@@ -264,19 +267,19 @@ public final class NuevaOrdenControlador {
         switch (codigo) {
             case TOKEN_INVALIDO:
                 sesionRechazada = true;
-                estadoOrden.setText("La sesión ya no es válida. Inicia sesión de nuevo.");
+                Alertas.advertencia(estadoOrden, "La sesión ya no es válida. Inicia sesión de nuevo.");
                 break;
             case LLAVE_PUBLICA_NO_REGISTRADA:
-                estadoOrden.setText("Primero prepara y registra tus llaves desde el panel del operador.");
+                Alertas.advertencia(estadoOrden, "Primero prepara y registra tus llaves desde el panel del operador.");
                 break;
             case FIRMA_INVALIDA:
-                estadoOrden.setText("La firma fue rechazada. Revisa que uses tu archivo de firma original.");
+                Alertas.error(estadoOrden, "La firma fue rechazada. Revisa que uses tu archivo de firma original.");
                 break;
             case PERMISO_DENEGADO:
-                estadoOrden.setText("El servidor no permite registrar esta orden con tu sesión.");
+                Alertas.error(estadoOrden, "El servidor no permite registrar esta orden con tu sesión.");
                 break;
             default:
-                estadoOrden.setText("El servidor rechazó la solicitud. Revisa los datos de la orden.");
+                Alertas.advertencia(estadoOrden, "El servidor rechazó la solicitud. Revisa los datos de la orden.");
                 break;
         }
     }
@@ -287,7 +290,7 @@ public final class NuevaOrdenControlador {
         }
         if (sesion == null || sesion.haExpirado()) {
             sesionRechazada = true;
-            estadoOrden.setText("La sesión venció. Inicia sesión de nuevo.");
+            Alertas.advertencia(estadoOrden, "La sesión venció. Inicia sesión de nuevo.");
             actualizarControles();
             return false;
         }

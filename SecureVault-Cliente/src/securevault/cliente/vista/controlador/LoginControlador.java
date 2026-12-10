@@ -8,13 +8,13 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.stage.Stage;
 import securevault.cliente.red.ConexionServidor;
+import securevault.cliente.vista.Alertas;
 import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
@@ -53,7 +53,7 @@ public final class LoginControlador {
     }
 
     public void mostrarEstado(String mensaje) {
-        estado.setText(mensaje);
+        Alertas.informacion(estado, mensaje);
     }
 
     /** Impide escribir más caracteres de los permitidos en cada campo. */
@@ -63,11 +63,22 @@ public final class LoginControlador {
         campoContrasena.setTextFormatter(limitarLongitud(MAX_CONTRASENA));
     }
 
+    public void mostrarAdvertencia(String mensaje) {
+        Alertas.advertencia(estado, mensaje);
+    }
+
+    public void mostrarError(String mensaje) {
+        Alertas.error(estado, mensaje);
+    }
+
+    public void mostrarInstruccion(String mensaje) {
+        estado.setText(mensaje);
+    }
+
     @FXML
     private void iniciarSesion() {
         if (conexion == null || llavePublicaServidor == null) {
-            estado.setText(
-                    "La conexión y la llave pública todavía no están configuradas.");
+            Alertas.error(estado, "La conexión y la llave pública todavía no están configuradas.");
             return;
         }
 
@@ -91,7 +102,12 @@ public final class LoginControlador {
 
             if (respuesta == null
                     || respuesta.getTipo() != TipoMensaje.RESPUESTA_EXITOSA) {
-                avisar(describirError(respuesta));
+                if (respuesta != null && CodigoError.ERROR_INTERNO.name().equals(
+                        respuesta.getCampo(Mensaje.CAMPO_CODIGO_ERROR))) {
+                    Alertas.error(estado, describirError(respuesta));
+                } else {
+                    avisar(describirError(respuesta));
+                }
                 return;
             }
 
@@ -100,8 +116,7 @@ public final class LoginControlador {
             String expiraTexto =
                     respuesta.getCampo(Mensaje.CAMPO_EXPIRA_EN_MS);
             if (desafioId == null || expiraTexto == null) {
-                estado.setText(
-                        "El servidor no devolvió los datos del desafío MFA.");
+                Alertas.error(estado, "El servidor no devolvió los datos del desafío MFA.");
                 return;
             }
 
@@ -109,13 +124,13 @@ public final class LoginControlador {
             try {
                 expiraEnMs = Long.parseLong(expiraTexto);
             } catch (NumberFormatException excepcion) {
-                estado.setText("La respuesta del servidor no es válida.");
+                Alertas.error(estado, "La respuesta del servidor no es válida.");
                 return;
             }
 
             mostrarPantallaMfa(desafioId, expiraEnMs);
         } catch (ExcepcionCifrado | IOException excepcion) {
-            avisar("No se pudo conectar con el servidor. Revisa que el "
+            Alertas.error(estado, "No se pudo conectar con el servidor. Revisa que el "
                     + "proxy y el servidor estén encendidos.");
         } finally {
             Arrays.fill(contrasena, '\0');
@@ -123,14 +138,9 @@ public final class LoginControlador {
         }
     }
 
-    /** Muestra el aviso en un diálogo y lo deja también debajo del formulario. */
+    /** Muestra el aviso en un diálogo asociado a la ventana del login. */
     private void avisar(String mensaje) {
-        estado.setText(mensaje);
-        Alert dialogo = new Alert(Alert.AlertType.WARNING, mensaje);
-        dialogo.setTitle("SecureVault");
-        dialogo.setHeaderText(null);
-        dialogo.initOwner(campoUsuario.getScene().getWindow());
-        dialogo.showAndWait();
+        Alertas.advertencia(estado, mensaje);
     }
 
     /** Traduce el código de error del servidor a un mensaje para el usuario. */

@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 public final class UsuarioAutenticado {

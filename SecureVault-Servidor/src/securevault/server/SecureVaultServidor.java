@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server;
 
 import java.io.IOException;
@@ -9,29 +13,22 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import securevault.comun.cifrado.FirmadorHmac;
 import securevault.server.datos.ConexionBD;
-import securevault.server.datos.BitacoraRepository;
-import securevault.server.datos.TokenRevocadoRepository;
-import securevault.server.datos.UsuarioRepository;
-import securevault.server.datos.LlavePublicaRepository;
-import securevault.server.datos.OrdenRepository;
+import securevault.server.datos.repository.BitacoraRepository;
+import securevault.server.datos.repository.TokenRevocadoRepository;
+import securevault.server.datos.repository.UsuarioRepository;
+import securevault.server.datos.repository.OrdenRepository;
 import securevault.server.red.ManejadorRegistroLlavePublica;
 import securevault.server.red.ManejadorRegistroOrden;
 import securevault.server.red.ManejadorDecisionOrden;
-import securevault.server.red.ManejadorConsultarOrdenes;
-import securevault.server.red.ManejadorConsultarDetalleOrden;
-import securevault.server.red.ManejadorCierreSesion;
+import securevault.server.red.ManejadorConsultaOrdenes;
+import securevault.server.red.ManejadorSesion;
 import securevault.server.red.DespachadorMensajes;
 import securevault.server.red.LlavesServidor;
-import securevault.server.red.ManejadorInicioSesion;
-import securevault.server.red.ManejadorConsultarBitacora;
-import securevault.server.red.ManejadorEjecutarAuditoria;
+import securevault.server.red.ManejadorAuditoria;
 import securevault.server.red.ManejadorProtegido;
-import securevault.server.red.ManejadorVerificarCodigoMfa;
+import securevault.server.red.ManejadorMensaje;
 import securevault.server.red.ServidorCentral;
-import securevault.server.seguridad.ConfiguracionAutenticacion;
-import securevault.server.seguridad.ConfiguracionCifradoOrden;
-import securevault.server.seguridad.CifradorDatosOrden;
-import securevault.server.seguridad.ControlAcceso;
+import securevault.server.seguridad.ConfiguracionSeguridadServidor;
 import securevault.server.seguridad.DescifradorAutenticacion;
 import securevault.server.seguridad.ServicioAutenticacion;
 import securevault.server.seguridad.ServicioBitacora;
@@ -83,110 +80,76 @@ public class SecureVaultServidor {
         ServicioBitacora bitacora =
                 new ServicioBitacora(bitacoraRepositorio);
 
-        final ServicioTokenHmac tokens;
-        final ServicioAutenticacion autenticacion;
-        final ServicioMfaCorreo mfaCorreo;
-        final ServicioMfaDecision mfaDecision;
-        final DescifradorAutenticacion descifrador;
-        final PrivateKey llavePrivada;
-
-        try (ConfiguracionAutenticacion configuracion =
-                ConfiguracionAutenticacion.cargarDesdeArchivo()) {
-
+        try (ConfiguracionSeguridadServidor configuracion =
+                ConfiguracionSeguridadServidor.cargarDesdeArchivo()) {
             byte[] llaveToken = configuracion.getLlaveHmacToken();
             byte[] llaveMfa = configuracion.getLlaveHmacMfa();
-
             try {
-                llavePrivada = configuracion.getLlavePrivadaServidor();
-                descifrador = new DescifradorAutenticacion(llavePrivada);
-                tokens = new ServicioTokenHmac(
-                        llaveToken,
-                        configuracion.getDuracionTokenMs(),
+                PrivateKey llavePrivada = configuracion.getLlavePrivadaServidor();
+                ServicioTokenHmac tokens = new ServicioTokenHmac(
+                        llaveToken, configuracion.getDuracionTokenMs(),
                         tokensRevocados);
-                autenticacion = new ServicioAutenticacion(
+                ServicioAutenticacion autenticacion = new ServicioAutenticacion(
                         usuarios, new VerificadorContrasena());
-                mfaCorreo = new ServicioMfaCorreo(
-                        usuarios,
-                        configuracion.getPropiedadesCorreo(),
-                        llaveMfa);
-                mfaDecision = new ServicioMfaDecision(mfaCorreo, llaveMfa);
+                ServicioMfaCorreo mfaCorreo = new ServicioMfaCorreo(
+                        usuarios, configuracion.getPropiedadesCorreo(), llaveMfa);
+                ServicioMfaDecision mfaDecision =
+                        new ServicioMfaDecision(mfaCorreo, llaveMfa);
+                DescifradorAutenticacion descifrador =
+                        new DescifradorAutenticacion(llavePrivada);
+                OrdenRepository ordenes = new OrdenRepository(
+                        conexionBD, configuracion.getCifradorDatosOrden());
+
+                DespachadorMensajes despachador = new DespachadorMensajes();
+                ManejadorSesion sesiones = new ManejadorSesion(
+                        autenticacion, mfaCorreo, tokens, descifrador, bitacora);
+                despachador.registrar(TipoMensaje.INICIAR_SESION, sesiones);
+                despachador.registrar(TipoMensaje.VERIFICAR_CODIGO_MFA, sesiones);
+                despachador.registrar(TipoMensaje.CERRAR_SESION, sesiones);
+
+                ManejadorMensaje auditoriaProtegida = new ManejadorProtegido(
+                        tokens,
+                        bitacora,
+                        new ManejadorAuditoria(bitacoraRepositorio, bitacora),
+                        Collections.singleton("AUDITOR"));
+                despachador.registrar(
+                        TipoMensaje.CONSULTAR_BITACORA, auditoriaProtegida);
+                despachador.registrar(
+                        TipoMensaje.EJECUTAR_AUDITORIA, auditoriaProtegida);
+
+                despachador.registrar(
+                        TipoMensaje.REGISTRAR_LLAVE_PUBLICA,
+                        new ManejadorRegistroLlavePublica(tokens, usuarios, bitacora));
+                despachador.registrar(
+                        TipoMensaje.REGISTRAR_ORDEN,
+                        new ManejadorRegistroOrden(tokens, usuarios, ordenes, bitacora));
+
+                ManejadorConsultaOrdenes consultasOrdenes =
+                        new ManejadorConsultaOrdenes(tokens, ordenes, bitacora);
+                despachador.registrar(
+                        TipoMensaje.CONSULTAR_ORDENES_PROPIAS, consultasOrdenes);
+                despachador.registrar(
+                        TipoMensaje.CONSULTAR_ORDENES_PENDIENTES, consultasOrdenes);
+                despachador.registrar(
+                        TipoMensaje.CONSULTAR_DETALLE_ORDEN, consultasOrdenes);
+
+                ManejadorDecisionOrden decisiones = new ManejadorDecisionOrden(
+                        tokens, usuarios, ordenes, mfaDecision, descifrador, bitacora);
+                despachador.registrar(TipoMensaje.SOLICITAR_MFA_DECISION, decisiones);
+                despachador.registrar(TipoMensaje.AUTORIZAR_ORDEN, decisiones);
+                despachador.registrar(TipoMensaje.RECHAZAR_ORDEN, decisiones);
+
+                ServidorCentral servidor =
+                        new ServidorCentral(PUERTO, despachador,
+                                new LlavesServidor(
+                                        FirmadorHmac.desdeVariablesEntorno(),
+                                        llavePrivada));
+
+                servidor.iniciar();
             } finally {
                 java.util.Arrays.fill(llaveToken, (byte) 0);
                 java.util.Arrays.fill(llaveMfa, (byte) 0);
             }
-        } catch (IOException | RuntimeException excepcion) {
-            REGISTRO.log(
-                    Level.SEVERE,
-                    "No se pudo preparar la autenticación del servidor.",
-                    excepcion);
-            return;
-        }
-
-        try (CifradorDatosOrden cifrador =
-                ConfiguracionCifradoOrden.cargarCifrador()) {
-
-            LlavePublicaRepository llavesPublicas =
-                    new LlavePublicaRepository(conexionBD);
-            OrdenRepository ordenes = new OrdenRepository(conexionBD, cifrador);
-
-            ControlAcceso control = new ControlAcceso(tokens, bitacora);
-            DespachadorMensajes despachador = new DespachadorMensajes();
-            despachador.registrar(
-                    TipoMensaje.INICIAR_SESION,
-                    new ManejadorInicioSesion(
-                            autenticacion, mfaCorreo, descifrador, bitacora));
-            despachador.registrar(
-                    TipoMensaje.VERIFICAR_CODIGO_MFA,
-                    new ManejadorVerificarCodigoMfa(
-                            mfaCorreo, tokens, descifrador, bitacora));
-            despachador.registrar(
-                    TipoMensaje.CERRAR_SESION,
-                    new ManejadorCierreSesion(tokens, bitacora));
-            despachador.registrar(
-                    TipoMensaje.CONSULTAR_BITACORA,
-                    new ManejadorProtegido(
-                            control,
-                            new ManejadorConsultarBitacora(bitacoraRepositorio),
-                            Collections.singleton("AUDITOR")));
-            despachador.registrar(
-                    TipoMensaje.EJECUTAR_AUDITORIA,
-                    new ManejadorProtegido(
-                            control,
-                            new ManejadorEjecutarAuditoria(bitacora),
-                            Collections.singleton("AUDITOR")));
-
-            despachador.registrar(
-                    TipoMensaje.REGISTRAR_LLAVE_PUBLICA,
-                    new ManejadorRegistroLlavePublica(tokens, llavesPublicas, bitacora));
-            despachador.registrar(
-                    TipoMensaje.REGISTRAR_ORDEN,
-                    new ManejadorRegistroOrden(tokens, llavesPublicas, ordenes, bitacora));
-
-            despachador.registrar(
-                    TipoMensaje.CONSULTAR_ORDENES_PROPIAS,
-                    new ManejadorConsultarOrdenes(tokens, ordenes, bitacora,
-                            TipoMensaje.CONSULTAR_ORDENES_PROPIAS));
-            despachador.registrar(
-                    TipoMensaje.CONSULTAR_ORDENES_PENDIENTES,
-                    new ManejadorConsultarOrdenes(tokens, ordenes, bitacora,
-                            TipoMensaje.CONSULTAR_ORDENES_PENDIENTES));
-
-            despachador.registrar(
-                    TipoMensaje.CONSULTAR_DETALLE_ORDEN,
-                    new ManejadorConsultarDetalleOrden(tokens, ordenes, bitacora));
-
-            ManejadorDecisionOrden decisiones = new ManejadorDecisionOrden(
-                    tokens, llavesPublicas, ordenes, mfaDecision, descifrador, bitacora);
-            despachador.registrar(TipoMensaje.SOLICITAR_MFA_DECISION, decisiones);
-            despachador.registrar(TipoMensaje.AUTORIZAR_ORDEN, decisiones);
-            despachador.registrar(TipoMensaje.RECHAZAR_ORDEN, decisiones);
-
-            ServidorCentral servidor =
-                    new ServidorCentral(PUERTO, despachador,
-                            new LlavesServidor(FirmadorHmac.desdeVariablesEntorno(), llavePrivada));
-
-            servidor.iniciar();
-
         } catch (IOException | RuntimeException excepcion) {
             REGISTRO.log(
                     Level.SEVERE,

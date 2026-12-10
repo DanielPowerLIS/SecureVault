@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.herramientas;
 
 import java.io.IOException;
@@ -16,10 +20,10 @@ import java.util.EnumSet;
 import java.util.Objects;
 import securevault.comun.cifrado.CifradorAesGcm;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class GeneradorLlaveAlmacenamiento {
 
     private GeneradorLlaveAlmacenamiento() {

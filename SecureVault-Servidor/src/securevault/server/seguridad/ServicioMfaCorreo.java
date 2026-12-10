@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.io.IOException;
@@ -22,13 +26,13 @@ import javax.mail.Session;
 import javax.mail.Transport;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
-import securevault.server.datos.UsuarioRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 
-/**
- * Envía códigos MFA por correo y verifica desafíos temporales en memoria.
- * La configuración SMTP y la llave HMAC se reciben desde configuración
- * externa; la clase no carga ni registra secretos.
- */
+
+
+
+
+
 public final class ServicioMfaCorreo {
 
     private static final String ALGORITMO_HMAC = "HmacSHA256";
@@ -67,16 +71,16 @@ public final class ServicioMfaCorreo {
         this.llaveHmacCodigo = llaveHmacCodigo.clone();
     }
 
-    /**
-     * Crea el desafío, guarda solo el HMAC del código y envía el código.
-     *
-     * @param usuario identidad cuya contraseña ya fue verificada
-     * @param ahoraEpochMs hora actual del servidor
-     * @return identificador y vencimiento del desafío
-     * @throws SQLException si falta un correo verificado o falla JDBC
-     * @throws GeneralSecurityException si falla la generación del HMAC
-     * @throws IOException si la configuración o el envío SMTP falla
-     */
+
+
+
+
+
+
+
+
+
+
     public DesafioMfaCorreo enviarCodigo(
             UsuarioAutenticado usuario,
             long ahoraEpochMs)
@@ -125,9 +129,9 @@ public final class ServicioMfaCorreo {
         }
     }
 
-    /**
-     * Comprueba el código, consume el desafío al acertar y limpia el arreglo.
-     */
+
+
+
     public Optional<UsuarioAutenticado> verificarCodigo(
             String desafioMfaId,
             char[] codigo,

@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.security.GeneralSecurityException;
@@ -5,10 +9,10 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import securevault.server.datos.UsuarioAutenticacion;
-import securevault.server.datos.UsuarioRepository;
+import securevault.server.datos.modelo.UsuarioAutenticacion;
+import securevault.server.datos.repository.UsuarioRepository;
 
-/** Verifica el primer factor del inicio de sesión: la contraseña. */
+
 public final class ServicioAutenticacion {
 
     private final UsuarioRepository usuarios;
@@ -22,10 +26,10 @@ public final class ServicioAutenticacion {
                 Objects.requireNonNull(verificadorContrasena);
     }
 
-    /**
-     * Verifica la contraseña y devuelve solo la identidad mínima necesaria
-     * para iniciar el segundo factor. Consume y limpia la contraseña recibida.
-     */
+
+
+
+
     public Optional<UsuarioAutenticado> verificarContrasena(
             String nombreUsuario,
             char[] contrasena)

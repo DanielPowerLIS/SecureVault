@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.red;
 
 import java.security.GeneralSecurityException;
@@ -15,15 +19,15 @@ import securevault.comun.protocolo.CamposOrden;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
-import securevault.server.datos.LlavePublicaRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 import securevault.server.seguridad.ServicioBitacora;
 import securevault.server.seguridad.ServicioTokenHmac;
 import securevault.server.seguridad.Token;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class ManejadorRegistroLlavePublica implements ManejadorMensaje {
 
     private static final Logger REGISTRO =
@@ -35,15 +39,15 @@ public final class ManejadorRegistroLlavePublica implements ManejadorMensaje {
     private static final int MAXIMO_RSA_BITS = 4096;
 
     private final ServicioTokenHmac tokens;
-    private final LlavePublicaRepository llavesPublicas;
+    private final UsuarioRepository usuarios;
     private final ServicioBitacora bitacora;
 
     public ManejadorRegistroLlavePublica(
             ServicioTokenHmac tokens,
-            LlavePublicaRepository llavesPublicas,
+            UsuarioRepository usuarios,
             ServicioBitacora bitacora) {
         this.tokens = Objects.requireNonNull(tokens);
-        this.llavesPublicas = Objects.requireNonNull(llavesPublicas);
+        this.usuarios = Objects.requireNonNull(usuarios);
         this.bitacora = Objects.requireNonNull(bitacora);
     }
 
@@ -101,12 +105,12 @@ public final class ManejadorRegistroLlavePublica implements ManejadorMensaje {
         }
 
         long usuarioId = token.getUsuarioId();
-        if (llavesPublicas.registrarSiNoExiste(usuarioId, llavePublicaDer)) {
+        if (usuarios.registrarLlavePublicaSiNoExiste(usuarioId, llavePublicaDer)) {
             return Mensaje.crearSinCampos(TipoMensaje.RESPUESTA_EXITOSA);
         }
 
         Optional<byte[]> llaveRegistrada =
-                llavesPublicas.buscarPorUsuarioId(usuarioId);
+                usuarios.buscarLlavePublicaPorUsuarioId(usuarioId);
         if (llaveRegistrada.isPresent()
                 && Arrays.equals(llaveRegistrada.get(), llavePublicaDer)) {
             return Mensaje.crearSinCampos(TipoMensaje.RESPUESTA_EXITOSA);

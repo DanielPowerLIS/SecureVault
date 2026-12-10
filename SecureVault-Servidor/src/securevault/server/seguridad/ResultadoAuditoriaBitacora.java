@@ -1,7 +1,10 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
-/** Resultado de integridad individual para un evento de bitácora. */
-public final class ResultadoAuditoriaBitacora {
+ public final class ResultadoAuditoriaBitacora {
 
     private final long eventoId;
     private final long fechaEpochMs;

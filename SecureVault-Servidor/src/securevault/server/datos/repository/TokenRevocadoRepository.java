@@ -1,14 +1,19 @@
-package securevault.server.datos;
+/**
+ *
+ * @author daniel
+ */
+package securevault.server.datos.repository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import securevault.server.datos.ConexionBD;
 
-/**
- *
- * @author jdani
- */
+
+
+
+
 public class TokenRevocadoRepository {
     private final ConexionBD conexionBD;
 

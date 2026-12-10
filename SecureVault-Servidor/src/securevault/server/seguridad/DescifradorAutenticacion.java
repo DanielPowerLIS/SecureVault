@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.nio.ByteBuffer;
@@ -12,8 +16,7 @@ import java.util.Objects;
 import securevault.comun.cifrado.CifradorHibrido;
 import securevault.comun.cifrado.ExcepcionCifrado;
 
-/** Descifra solicitudes de autenticación cifradas con un sobre híbrido. */
-public final class DescifradorAutenticacion {
+ public final class DescifradorAutenticacion {
 
     private static final int MAX_USUARIO_BYTES = 128;
     private static final int MAX_CONTRASENA_BYTES = 1024;
@@ -50,8 +53,7 @@ public final class DescifradorAutenticacion {
         this.cifrador = new CifradorHibrido();
     }
 
-    /** Descifra el paquete [longitud usuario][usuario][longitud contraseña][contraseña]. */
-    public Credenciales descifrarCredenciales(String credencialesCifradas)
+         public Credenciales descifrarCredenciales(String credencialesCifradas)
             throws ExcepcionCifrado {
 
         byte[] sobre = null;
@@ -112,8 +114,7 @@ public final class DescifradorAutenticacion {
         }
     }
 
-    /** Descifra y valida el código MFA de seis dígitos. */
-    public char[] descifrarCodigoMfa(String codigoCifrado)
+         public char[] descifrarCodigoMfa(String codigoCifrado)
             throws ExcepcionCifrado {
 
         byte[] sobre = null;
@@ -207,8 +208,7 @@ public final class DescifradorAutenticacion {
         }
     }
 
-    /** Contenedor temporal que permite transferir y limpiar la contraseña. */
-    public static final class Credenciales implements AutoCloseable {
+         public static final class Credenciales implements AutoCloseable {
 
         private final String nombreUsuario;
         private char[] contrasena;

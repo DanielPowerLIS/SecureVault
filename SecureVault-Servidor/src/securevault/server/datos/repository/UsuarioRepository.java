@@ -1,17 +1,26 @@
-package securevault.server.datos;
+/**
+ *
+ * @author daniel
+ */
+package securevault.server.datos.repository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Objects;
 import java.util.Optional;
+import securevault.server.datos.ConexionBD;
+import securevault.server.datos.modelo.UsuarioAutenticacion;
 
-/**
- *
- * @author jdani
- */
+
+
+
+
 public class UsuarioRepository {
-    
+
+    private static final int MAXIMO_LLAVE_PUBLICA_BYTES = 1024;
+
     private static final String BUSCAR_POR_NOMBRE =
             "SELECT u.usuario_id, u.nombre_usuario, u.nombres, "
             + "r.codigo AS rol_codigo, "
@@ -57,11 +66,11 @@ public class UsuarioRepository {
         }
     }
 
-    /**
-     * Busca el correo que ya fue verificado para el usuario indicado.
-     * Requiere que el esquema tenga correo_electronico y
-     * correo_verificado_en.
-     */
+
+
+
+
+
     public Optional<String> buscarCorreoVerificadoPorUsuarioId(
             long usuarioId) throws SQLException {
 
@@ -88,6 +97,74 @@ public class UsuarioRepository {
                 }
                 return Optional.of(correo.trim());
             }
+        }
+    }
+
+
+    public boolean registrarLlavePublicaSiNoExiste(
+            long usuarioId, byte[] llavePublicaDer) throws SQLException {
+        validarUsuarioId(usuarioId);
+        validarLlavePublica(llavePublicaDer);
+
+        String sql = "UPDATE usuarios SET llave_publica_rsa = ? "
+                + "WHERE usuario_id = ? AND activo = 1 "
+                + "AND llave_publica_rsa IS NULL";
+
+        try (Connection conexion = conexionBD.abrir();
+             PreparedStatement actualizacion = conexion.prepareStatement(sql)) {
+            actualizacion.setBytes(1, llavePublicaDer);
+            actualizacion.setLong(2, usuarioId);
+            return actualizacion.executeUpdate() == 1;
+        }
+    }
+
+
+    public Optional<byte[]> buscarLlavePublicaPorUsuarioId(
+            long usuarioId) throws SQLException {
+        validarUsuarioId(usuarioId);
+
+        String sql = "SELECT llave_publica_rsa FROM usuarios "
+                + "WHERE usuario_id = ?";
+        try (Connection conexion = conexionBD.abrir();
+             PreparedStatement consulta = conexion.prepareStatement(sql)) {
+            consulta.setLong(1, usuarioId);
+            try (ResultSet resultado = consulta.executeQuery()) {
+                if (!resultado.next()) {
+                    return Optional.empty();
+                }
+                byte[] llavePublicaDer = resultado.getBytes("llave_publica_rsa");
+                if (llavePublicaDer == null) {
+                    return Optional.empty();
+                }
+                validarLlavePublicaAlmacenada(llavePublicaDer);
+                return Optional.of(llavePublicaDer);
+            }
+        }
+    }
+
+    private static void validarUsuarioId(long usuarioId) {
+        if (usuarioId <= 0) {
+            throw new IllegalArgumentException(
+                    "El identificador del usuario debe ser positivo.");
+        }
+    }
+
+    private static void validarLlavePublica(byte[] llavePublicaDer) {
+        Objects.requireNonNull(llavePublicaDer,
+                "La llave pública es obligatoria.");
+        if (llavePublicaDer.length == 0
+                || llavePublicaDer.length > MAXIMO_LLAVE_PUBLICA_BYTES) {
+            throw new IllegalArgumentException(
+                    "La llave pública debe contener entre 1 y 1024 bytes.");
+        }
+    }
+
+    private static void validarLlavePublicaAlmacenada(byte[] llavePublicaDer)
+            throws SQLException {
+        if (llavePublicaDer.length == 0
+                || llavePublicaDer.length > MAXIMO_LLAVE_PUBLICA_BYTES) {
+            throw new SQLException(
+                    "La llave pública almacenada tiene un tamaño inválido.");
         }
     }
 }

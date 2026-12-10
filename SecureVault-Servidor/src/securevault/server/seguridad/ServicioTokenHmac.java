@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.nio.charset.StandardCharsets;
@@ -12,10 +16,9 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import securevault.server.datos.TokenRevocadoRepository;
+import securevault.server.datos.repository.TokenRevocadoRepository;
 
-/** Emite, valida y revoca tokens de sesión HMAC-SHA256. */
-public final class ServicioTokenHmac {
+ public final class ServicioTokenHmac {
 
     private static final String ALGORITMO_MAC = "HmacSHA256";
     private static final String ENCABEZADO_CODIFICADO =
@@ -132,10 +135,9 @@ public final class ServicioTokenHmac {
         return Optional.of(datos);
     }
 
-    /**
-     * Revoca un token con firma válida. Repetir la revocación es inocuo.
-     * Un token ya expirado se considera cerrado y no se agrega a la tabla.
-     */
+
+
+
     public boolean revocar(
             String token,
             String motivo,

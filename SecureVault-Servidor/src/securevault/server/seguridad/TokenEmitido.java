@@ -1,7 +1,10 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
-/** Token firmado y vencimiento exacto que el servidor devuelve al cliente. */
-public final class TokenEmitido {
+ public final class TokenEmitido {
 
     private final String token;
     private final long expiraEnMs;

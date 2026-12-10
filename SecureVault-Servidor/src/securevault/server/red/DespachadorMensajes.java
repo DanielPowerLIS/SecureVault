@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.red;
 
 import java.util.Map;
@@ -7,11 +11,11 @@ import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
 
-/**
- * Envía cada petición al {@link ManejadorMensaje} registrado para su tipo.
- * Los manejadores se registran al arrancar el servidor, antes de aceptar
- * conexiones.
- */
+
+
+
+
+
 public final class DespachadorMensajes {
 
     private static final String MENSAJE_TIPO_NULO = "El tipo de mensaje es obligatorio";
@@ -21,20 +25,20 @@ public final class DespachadorMensajes {
 
     private final Map<TipoMensaje, ManejadorMensaje> manejadores;
 
-    /**
-     * Crea un despachador sin manejadores.
-     */
+
+
+
     public DespachadorMensajes() {
         this.manejadores = new ConcurrentHashMap<>();
     }
 
-    /**
-     * Registra el manejador de un tipo de mensaje.
-     *
-     * @param tipo tipo de mensaje que atiende el manejador
-     * @param manejador manejador del tipo
-     * @throws IllegalStateException si el tipo ya tiene manejador
-     */
+
+
+
+
+
+
+
     public void registrar(TipoMensaje tipo, ManejadorMensaje manejador) {
         Objects.requireNonNull(tipo, MENSAJE_TIPO_NULO);
         Objects.requireNonNull(manejador, MENSAJE_MANEJADOR_NULO);
@@ -44,13 +48,13 @@ public final class DespachadorMensajes {
         }
     }
 
-    /**
-     * Atiende una petición con el manejador de su tipo.
-     *
-     * @param peticion mensaje recibido
-     * @return respuesta del manejador o error {@link CodigoError#TIPO_NO_SOPORTADO}
-     *         si nadie atiende ese tipo
-     */
+
+
+
+
+
+
+
     public Mensaje despachar(Mensaje peticion) {
         Objects.requireNonNull(peticion, MENSAJE_PETICION_NULA);
         ManejadorMensaje manejador = manejadores.get(peticion.getTipo());

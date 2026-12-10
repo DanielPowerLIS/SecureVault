@@ -6,6 +6,7 @@ package securevault.server.red;
 
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +21,11 @@ import securevault.server.datos.repository.BitacoraRepository;
 import securevault.server.seguridad.ResultadoAuditoriaBitacora;
 import securevault.server.seguridad.ServicioBitacora;
 
- public final class ManejadorAuditoria implements ManejadorMensaje {
+public final class ManejadorAuditoria implements ManejadorMensaje {
 
     private static final Logger REGISTRO =
             Logger.getLogger(ManejadorAuditoria.class.getName());
+    private static final int EVENTOS_POR_PAGINA = 8;
 
     private final BitacoraRepository repositorio;
     private final ServicioBitacora bitacora;
@@ -36,21 +38,28 @@ import securevault.server.seguridad.ServicioBitacora;
 
     @Override
     public Mensaje atender(Mensaje peticion) {
-        if (peticion.getTipo() == TipoMensaje.CONSULTAR_BITACORA) {
-            return consultarBitacora();
+        if (peticion.getTipo() != TipoMensaje.CONSULTAR_BITACORA
+                && peticion.getTipo() != TipoMensaje.EJECUTAR_AUDITORIA) {
+            return Mensaje.crearError(CodigoError.TIPO_NO_SOPORTADO);
         }
-        if (peticion.getTipo() == TipoMensaje.EJECUTAR_AUDITORIA) {
-            return ejecutarAuditoria();
+        try {
+            long posterior = leerEventoPosterior(peticion);
+            return peticion.getTipo() == TipoMensaje.CONSULTAR_BITACORA
+                    ? consultarBitacora(posterior) : ejecutarAuditoria(posterior);
+        } catch (IllegalArgumentException excepcion) {
+            return Mensaje.crearError(CodigoError.MENSAJE_INVALIDO);
         }
-        return Mensaje.crearError(CodigoError.TIPO_NO_SOPORTADO);
     }
 
-    private Mensaje consultarBitacora() {
+    private Mensaje consultarBitacora(long posterior) {
         try {
-            List<EventoBitacora> eventos = repositorio.listarEventos();
-            Map<String, String> campos = new LinkedHashMap<>();
-            campos.put("cantidad", Integer.toString(eventos.size()));
-            for (int indice = 0; indice < eventos.size(); indice++) {
+            List<EventoBitacora> eventos = repositorio.listarEventosPosteriores(
+                    posterior, EVENTOS_POR_PAGINA + 1);
+            int cantidad = Math.min(eventos.size(), EVENTOS_POR_PAGINA);
+            long ultimo = cantidad == 0 ? posterior : eventos.get(cantidad - 1).getEventoId();
+            Map<String, String> campos = crearCabecera(
+                    cantidad, eventos.size() > EVENTOS_POR_PAGINA, ultimo);
+            for (int indice = 0; indice < cantidad; indice++) {
                 EventoBitacora evento = eventos.get(indice);
                 String prefijo = "evento." + indice + ".";
                 campos.put(prefijo + "eventoId", Long.toString(evento.getEventoId()));
@@ -68,13 +77,28 @@ import securevault.server.seguridad.ServicioBitacora;
         }
     }
 
-    private Mensaje ejecutarAuditoria() {
+    private Mensaje ejecutarAuditoria(long posterior) {
         try {
             List<ResultadoAuditoriaBitacora> resultados = bitacora.verificarCadena();
-            Map<String, String> campos = new LinkedHashMap<>();
-            campos.put("cantidad", Integer.toString(resultados.size()));
-            for (int indice = 0; indice < resultados.size(); indice++) {
-                ResultadoAuditoriaBitacora resultado = resultados.get(indice);
+            List<ResultadoAuditoriaBitacora> pagina = new ArrayList<>();
+            int corrompidos = 0;
+            for (ResultadoAuditoriaBitacora resultado : resultados) {
+                if (!resultado.isVerificado()) {
+                    corrompidos++;
+                }
+                if (resultado.getEventoId() > posterior
+                        && pagina.size() <= EVENTOS_POR_PAGINA) {
+                    pagina.add(resultado);
+                }
+            }
+            int cantidad = Math.min(pagina.size(), EVENTOS_POR_PAGINA);
+            long ultimo = cantidad == 0 ? posterior : pagina.get(cantidad - 1).getEventoId();
+            Map<String, String> campos = crearCabecera(
+                    cantidad, pagina.size() > EVENTOS_POR_PAGINA, ultimo);
+            campos.put("totalAuditados", Integer.toString(resultados.size()));
+            campos.put("totalCorrompidos", Integer.toString(corrompidos));
+            for (int indice = 0; indice < cantidad; indice++) {
+                ResultadoAuditoriaBitacora resultado = pagina.get(indice);
                 String prefijo = "auditoria." + indice + ".";
                 campos.put(prefijo + "eventoId", Long.toString(resultado.getEventoId()));
                 campos.put(prefijo + "fechaEpochMs", Long.toString(resultado.getFechaEpochMs()));
@@ -90,5 +114,29 @@ import securevault.server.seguridad.ServicioBitacora;
             REGISTRO.log(Level.SEVERE, "No se pudo verificar la bitácora.", excepcion);
             return Mensaje.crearError(CodigoError.ERROR_INTERNO);
         }
+    }
+
+    private static Map<String, String> crearCabecera(int cantidad, boolean hayMas, long ultimo) {
+        Map<String, String> campos = new LinkedHashMap<>();
+        campos.put("cantidad", Integer.toString(cantidad));
+        campos.put("hayMas", Boolean.toString(hayMas));
+        campos.put("ultimoEventoId", Long.toString(ultimo));
+        return campos;
+    }
+
+    private static long leerEventoPosterior(Mensaje peticion) {
+        for (String campo : peticion.getCampos().keySet()) {
+            if (!Mensaje.CAMPO_TOKEN.equals(campo) && !"eventoPosterior".equals(campo)) {
+                throw new IllegalArgumentException("La consulta contiene campos no válidos.");
+            }
+        }
+        String valor = peticion.getCampo("eventoPosterior");
+        if (valor == null) {
+            return 0;
+        }
+        if (!valor.matches("0|[1-9][0-9]{0,18}")) {
+            throw new IllegalArgumentException("El evento de referencia no es válido.");
+        }
+        return Long.parseLong(valor);
     }
 }

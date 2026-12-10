@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
+import java.security.PublicKey;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -13,6 +14,10 @@ import java.util.ResourceBundle;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Modality;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -21,6 +26,7 @@ import javafx.scene.control.TableView;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
+import securevault.cliente.autorizador.DecisionOrdenControlador;
 import securevault.cliente.operador.ExcepcionConsultaOrdenes;
 import securevault.cliente.operador.GuardadorDocumentoRespaldo;
 import securevault.cliente.operador.ServicioConsultaDetalleOrden;
@@ -29,6 +35,7 @@ import securevault.cliente.seguridad.SesionUsuario;
 import securevault.comun.dominio.DetalleOrden;
 import securevault.comun.dominio.DocumentoRespaldo;
 import securevault.comun.dominio.Folio;
+import securevault.comun.dominio.EstadoOrden;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.protocolo.CodigoError;
 
@@ -65,6 +72,12 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     private SesionUsuario sesion;
     private Folio folio;
     private DetalleOrden detalle;
+    private PublicKey llavePublicaServidor;
+    private boolean decisionAbierta;
+    private boolean decisionBloqueada;
+    private boolean decisionSinConfirmar;
+    private boolean actualizarPendientes;
+    private EstadoOrden estadoConfirmado;
     private boolean soloPendientes;
     private boolean consultaIniciada;
     private boolean consultaEnCurso;
@@ -120,10 +133,23 @@ public class PantallaDetalleOrdenControlador implements Initializable {
         actualizarControles();
     }
 
+    public void habilitarDecisiones(PublicKey llavePublicaServidor, boolean bloqueada) {
+        if (!soloPendientes || sesion == null || !"AUTORIZADOR".equals(sesion.getRol().getCodigoRol())) {
+            throw new IllegalStateException("Se requiere una consulta pendiente de autorizador.");
+        }
+        this.llavePublicaServidor = Objects.requireNonNull(llavePublicaServidor);
+        this.decisionBloqueada = bloqueada;
+        actualizarControles();
+    }
+
+    public EstadoOrden getEstadoConfirmado() { return estadoConfirmado; }
+    public boolean hayDecisionSinConfirmar() { return decisionSinConfirmar; }
+    public boolean debeActualizarPendientes() { return actualizarPendientes; }
+
     public void configurarVentana(Stage ventana) {
         ventana.addEventHandler(WindowEvent.WINDOW_SHOWN, evento -> consultarDetalle());
         ventana.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, evento -> {
-            if (consultaEnCurso || descargaEnCurso) {
+            if (consultaEnCurso || descargaEnCurso || decisionAbierta) {
                 evento.consume();
             }
         });
@@ -170,8 +196,10 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             valorBeneficiario.setText(resumen.getBeneficiario().toString());
             valorDescripcion.setText(resumen.getDescripcion().toString());
             tablaDocumentos.getItems().setAll(detalle.getDocumentos().getDocumentos());
-            estado.setText("Firma y hashes verificados. Documentos: "
-                    + detalle.getDocumentos().getCantidad() + ". Selecciona uno para descargarlo.");
+            estado.setText(decisionBloqueada ? "La decisión anterior de este folio sigue sin confirmar. "
+                    + "Puedes consultar los documentos, pero no volver a enviar una decisión durante esta sesión."
+                    : "Firma y hashes verificados. Documentos: " + detalle.getDocumentos().getCantidad()
+                    + ". Selecciona uno para descargarlo.");
             actualizarControles();
         });
         consulta.setOnFailed(evento -> {
@@ -206,7 +234,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
 
     @FXML
     private void descargarDocumento() {
-        if (consultaEnCurso || descargaEnCurso || ventanaCerrada
+        if (consultaEnCurso || descargaEnCurso || decisionAbierta || ventanaCerrada
                 || detalle == null || !validarSesionActual()) {
             return;
         }
@@ -224,7 +252,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     }
 
     private void guardarDocumentoSeleccionado(Path destino) {
-        if (consultaEnCurso || descargaEnCurso || ventanaCerrada
+        if (consultaEnCurso || descargaEnCurso || decisionAbierta || ventanaCerrada
                 || detalle == null || !validarSesionActual()) {
             return;
         }
@@ -263,6 +291,49 @@ public class PantallaDetalleOrdenControlador implements Initializable {
         iniciarTarea(descarga, "securevault-descarga-documento");
     }
 
+    @FXML
+    private void autorizar() { abrirDecision(EstadoOrden.AUTORIZADA); }
+
+    @FXML
+    private void rechazar() { abrirDecision(EstadoOrden.RECHAZADA); }
+
+    private void abrirDecision(EstadoOrden decision) {
+        if (consultaEnCurso || descargaEnCurso || decisionAbierta || ventanaCerrada || detalle == null
+                || !soloPendientes || llavePublicaServidor == null || decisionBloqueada || estadoConfirmado != null
+                || !validarSesionActual()) {
+            return;
+        }
+        boolean regresarAPendientes = false;
+        try {
+            FXMLLoader cargador = new FXMLLoader(getClass().getResource(
+                    "/securevault/cliente/autorizador/PantallaDecisionOrden.fxml"));
+            Parent raiz = cargador.load();
+            DecisionOrdenControlador controlador = cargador.getController();
+            controlador.configurar(conexion, llavePublicaServidor, sesion, detalle, decision);
+            Stage ventana = new Stage();
+            ventana.initOwner(estado.getScene().getWindow());
+            ventana.initModality(Modality.WINDOW_MODAL);
+            ventana.setTitle(decision == EstadoOrden.AUTORIZADA ? "Autorizar orden " + folio : "Rechazar orden " + folio);
+            ventana.setScene(new Scene(raiz));
+            controlador.configurarVentana(ventana);
+            decisionAbierta = true;
+            actualizarControles();
+            ventana.showAndWait();
+            estadoConfirmado = controlador.getEstadoConfirmado();
+            decisionSinConfirmar = controlador.hayResultadoSinConfirmar();
+            decisionBloqueada = decisionBloqueada || decisionSinConfirmar;
+            actualizarPendientes = controlador.debeActualizarPendientes();
+            sesionRechazada = sesionRechazada || controlador.requiereIniciarSesion();
+            regresarAPendientes = actualizarPendientes || sesionRechazada;
+        } catch (IOException | IllegalArgumentException excepcion) {
+            estado.setText("No se pudo abrir la ventana de decisión.");
+        } finally {
+            decisionAbierta = false;
+            actualizarControles();
+        }
+        if (regresarAPendientes) { ((Stage) estado.getScene().getWindow()).close(); }
+    }
+
     private boolean validarSesionActual() {
         if (sesion == null || sesionRechazada || sesion.haExpirado()) {
             sesionRechazada = sesion != null;
@@ -284,13 +355,19 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     }
 
     private void actualizarControles() {
-        boolean ocupado = consultaEnCurso || descargaEnCurso;
+        boolean ocupado = consultaEnCurso || descargaEnCurso || decisionAbierta;
         boolean bloqueado = ocupado || ventanaCerrada || detalle == null
                 || sesionRechazada || sesion == null || sesion.haExpirado();
         botonDescargarDocumento.setDisable(bloqueado
                 || tablaDocumentos.getSelectionModel().getSelectedItem() == null);
         tablaDocumentos.setDisable(bloqueado);
         botonVolver.setDisable(ocupado);
+        boolean mostrarDecisiones = soloPendientes && llavePublicaServidor != null;
+        for (Button boton : new Button[] {botonAutorizar, botonRechazar}) {
+            boton.setVisible(mostrarDecisiones);
+            boton.setManaged(mostrarDecisiones);
+            boton.setDisable(!mostrarDecisiones || bloqueado || decisionBloqueada || estadoConfirmado != null);
+        }
     }
 
     private static void iniciarTarea(Task<?> tarea, String nombre) {
@@ -301,7 +378,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
 
     @FXML
     private void volver() {
-        if (!consultaEnCurso && !descargaEnCurso) {
+        if (!consultaEnCurso && !descargaEnCurso && !decisionAbierta) {
             ((Stage) estado.getScene().getWindow()).close();
         }
     }

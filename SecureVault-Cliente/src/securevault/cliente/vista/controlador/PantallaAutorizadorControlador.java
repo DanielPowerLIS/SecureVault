@@ -9,6 +9,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.ResourceBundle;
 import javafx.animation.PauseTransition;
@@ -63,11 +65,13 @@ public class PantallaAutorizadorControlador implements Initializable {
     @FXML private Label etiquetaSesion;
     @FXML private Label etiquetaPagina;
     @FXML private Label estado;
+    @FXML private Label avisoDecision;
     @FXML private Button botonVerDetalle;
     @FXML private Button botonAnterior;
     @FXML private Button botonSiguiente;
 
     private final Deque<Long> cursoresAnteriores = new ArrayDeque<>();
+    private final Set<Long> decisionesSinConfirmar = new HashSet<>();
     private final PauseTransition caducidad = new PauseTransition();
     private ConexionServidor conexion;
     private PublicKey llavePublicaServidor;
@@ -266,12 +270,15 @@ public class PantallaAutorizadorControlador implements Initializable {
         if (seleccionada == null) {
             return;
         }
+        boolean refrescar = false;
         try {
             FXMLLoader cargador = new FXMLLoader(getClass().getResource(
                     "/securevault/cliente/vista/fxml/PantallaDetalleOrden.fxml"));
             Parent raiz = cargador.load();
             PantallaDetalleOrdenControlador controlador = cargador.getController();
             controlador.configurarPendiente(conexion, sesion, seleccionada.getFolio());
+            controlador.habilitarDecisiones(llavePublicaServidor,
+                    decisionesSinConfirmar.contains(seleccionada.getFolio().getNumeroFolio()));
             Stage detalle = new Stage();
             detalle.initOwner(ventana);
             detalle.initModality(Modality.WINDOW_MODAL);
@@ -281,6 +288,8 @@ public class PantallaAutorizadorControlador implements Initializable {
             detalleAbierto = true;
             actualizarControles();
             detalle.showAndWait();
+            registrarResultadoDetalle(seleccionada, controlador);
+            refrescar = controlador.debeActualizarPendientes();
             if (controlador.requiereIniciarSesion()) {
                 rechazarSesion();
             }
@@ -290,6 +299,21 @@ public class PantallaAutorizadorControlador implements Initializable {
             detalleAbierto = false;
             sesionDisponible();
             actualizarControles();
+        }
+        if (refrescar && sesionDisponible() && !accesoDenegado && !ventanaCerrada) { actualizar(); }
+    }
+
+    private void registrarResultadoDetalle(ResumenOrden seleccionada, PantallaDetalleOrdenControlador controlador) {
+        if (controlador.hayDecisionSinConfirmar()) {
+            decisionesSinConfirmar.add(seleccionada.getFolio().getNumeroFolio());
+            avisoDecision.setText("El resultado de la decisión del folio " + seleccionada.getFolio()
+                    + " sigue sin confirmar. No se permitirá reenviarla durante esta sesión. "
+                    + "Que desaparezca de pendientes no confirma cuál fue la decisión final.");
+        } else if (controlador.getEstadoConfirmado() != null) {
+            avisoDecision.setText("Orden " + seleccionada.getFolio() + ": "
+                    + controlador.getEstadoConfirmado().name() + " confirmada por el servidor.");
+        } else if (controlador.debeActualizarPendientes()) {
+            avisoDecision.setText("La orden " + seleccionada.getFolio() + " debe consultarse de nuevo antes de decidir.");
         }
     }
 
@@ -341,6 +365,8 @@ public class PantallaAutorizadorControlador implements Initializable {
         caducidad.stop();
         borrarPagina();
         etiquetaSesion.setText("");
+        avisoDecision.setText("");
+        decisionesSinConfirmar.clear();
         if (anterior == null) {
             regresarAlLogin("Sesión cerrada en este equipo.");
             return;

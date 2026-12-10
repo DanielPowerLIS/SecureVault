@@ -16,7 +16,7 @@ import securevault.comun.protocolo.Mensaje;
  */
 public final class ConexionSocket implements ConexionServidor {
 
-    private static final int TIEMPO_ESPERA_MS = 15_000;
+    private static final int TIEMPO_ESPERA_MS = 90_000;
     private static final String MENSAJE_HOST_NULO = "El host del proxy es obligatorio";
     private static final String MENSAJE_LLAVE_NULA = "La llave pública del servidor es obligatoria";
     private static final String MENSAJE_PETICION_NULA = "La petición es obligatoria";

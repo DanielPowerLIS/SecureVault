@@ -17,6 +17,7 @@ final class ReenvioConexion implements Runnable {
 
     private static final Logger REGISTRO = Logger.getLogger(ReenvioConexion.class.getName());
     private static final int TIEMPO_ESPERA_MS = 10_000;
+    private static final int TIEMPO_RESPUESTA_CENTRAL_MS = 60_000;
     private static final String MENSAJE_CLIENTE_NULO = "La conexión del cliente es obligatoria";
     private static final String MENSAJE_SERVIDOR_NULO = "La dirección del servidor es obligatoria";
     private static final String MENSAJE_FIRMADOR_NULO = "El firmador HMAC es obligatorio";
@@ -43,7 +44,7 @@ final class ReenvioConexion implements Runnable {
         try (Socket conexionCliente = cliente;
                 Socket central = new Socket(servidor.getHost(), servidor.getPuerto())) {
             conexionCliente.setSoTimeout(TIEMPO_ESPERA_MS);
-            central.setSoTimeout(TIEMPO_ESPERA_MS);
+            central.setSoTimeout(TIEMPO_RESPUESTA_CENTRAL_MS);
             CanalMensajes canalCliente = new CanalMensajes(
                     conexionCliente.getInputStream(), conexionCliente.getOutputStream());
             CanalMensajes canalCentral = new CanalMensajes(

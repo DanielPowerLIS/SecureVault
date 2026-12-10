@@ -31,6 +31,12 @@ public final class VerificacionMfaControlador {
 
     private static final int DIGITOS_CODIGO = 6;
 
+    private static final String RUTA_PANTALLA_LOGIN =
+            "/securevault/cliente/vista/fxml/PantallaLogin.fxml";
+    private static final String TITULO_LOGIN = "SecureVault - Inicio de sesión";
+    private static final String MENSAJE_LOGIN_NO_ABRE =
+            "No se pudo abrir el inicio de sesión.";
+
     @FXML
     private TextField campoCodigo;
 
@@ -154,6 +160,26 @@ public final class VerificacionMfaControlador {
         } finally {
             Arrays.fill(codigo, '\0');
             campoCodigo.clear();
+        }
+    }
+
+    /** Descarta el código escrito y regresa al inicio de sesión para pedir uno nuevo. */
+    @FXML
+    private void regresarAlLogin() {
+        campoCodigo.clear();
+        try {
+            FXMLLoader cargador = new FXMLLoader(
+                    VerificacionMfaControlador.class.getResource(RUTA_PANTALLA_LOGIN));
+            Parent vista = cargador.load();
+
+            LoginControlador controlador = cargador.getController();
+            controlador.configurar(conexion, llavePublicaServidor);
+
+            Stage ventana = (Stage) campoCodigo.getScene().getWindow();
+            ventana.setTitle(TITULO_LOGIN);
+            ventana.setScene(new Scene(vista));
+        } catch (IOException excepcion) {
+            Alertas.error(estado, MENSAJE_LOGIN_NO_ABRE);
         }
     }
 

@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.pruebas;
 
 import java.nio.charset.StandardCharsets;
@@ -7,12 +11,12 @@ import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.UsuarioId;
 import securevault.server.seguridad.CifradorDatosOrden;
 import securevault.server.seguridad.CifradorDatosOrden.Campo;
-import securevault.server.seguridad.ConfiguracionCifradoOrden;
+import securevault.server.seguridad.ConfiguracionSeguridadServidor;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class PruebaCifradoDatosOrden {
 
     private static int pruebasCorrectas;
@@ -24,7 +28,7 @@ public final class PruebaCifradoDatosOrden {
                 "Compra ficticia de materiales".getBytes(StandardCharsets.UTF_8);
 
         try (CifradorDatosOrden cifrador =
-                ConfiguracionCifradoOrden.cargarCifrador()) {
+                ConfiguracionSeguridadServidor.cargarCifradorDatosOrden()) {
 
             comprobar("Llave de almacenamiento cargada", true);
 
@@ -61,9 +65,9 @@ public final class PruebaCifradoDatosOrden {
             esperarRechazo("Cambio de campo rechazado", cifrador,
                     folio, solicitante, Campo.BENEFICIARIO, descripcionCifrada);
 
-            // Una instancia nueva vuelve a leer el mismo archivo de llave.
+
             try (CifradorDatosOrden recargado =
-                    ConfiguracionCifradoOrden.cargarCifrador()) {
+                    ConfiguracionSeguridadServidor.cargarCifradorDatosOrden()) {
 
                 byte[] recuperadaTrasRecarga = recargado.descifrarCampo(
                         folio, solicitante, Campo.DESCRIPCION, descripcionCifrada);

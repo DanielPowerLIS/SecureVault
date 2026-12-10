@@ -1,9 +1,13 @@
-package securevault.server.datos;
-
 /**
  *
- * @author jdani
+ * @author daniel
  */
+package securevault.server.datos.modelo;
+
+
+
+
+
 public class UsuarioAutenticacion {
     private final long usuarioId;
     private final String nombreUsuario;

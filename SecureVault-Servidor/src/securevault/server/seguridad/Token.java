@@ -1,7 +1,10 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
-/** Datos verificados que el servidor obtiene de un token de sesión. */
-public final class Token {
+ public final class Token {
 
     private final long usuarioId;
     private final String rolCodigo;

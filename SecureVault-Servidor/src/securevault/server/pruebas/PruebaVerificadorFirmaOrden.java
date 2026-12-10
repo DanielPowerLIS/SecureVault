@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.pruebas;
 
 import java.nio.charset.StandardCharsets;
@@ -12,12 +16,12 @@ import securevault.comun.dominio.DocumentoRespaldo;
 import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.UsuarioId;
 import securevault.comun.firma.ContenidoFirmableOrden;
-import securevault.server.seguridad.VerificadorFirmaOrden;
+import securevault.server.seguridad.VerificadorFirmasOrden;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class PruebaVerificadorFirmaOrden {
 
     private static int pruebasCorrectas;
@@ -36,7 +40,7 @@ public final class PruebaVerificadorFirmaOrden {
         KeyPair llavesPrueba = generador.generateKeyPair();
         byte[] publicaDer = llavesPrueba.getPublic().getEncoded();
 
-        // Generamos una firma de referencia con la API de Java.
+
         byte[] contenido = ContenidoFirmableOrden.paraRegistro(
                 solicitante, monto, beneficiario, descripcion, documento);
         byte[] firma;
@@ -49,7 +53,7 @@ public final class PruebaVerificadorFirmaOrden {
             Arrays.fill(contenido, (byte) 0);
         }
 
-        VerificadorFirmaOrden verificador = new VerificadorFirmaOrden();
+        VerificadorFirmasOrden verificador = new VerificadorFirmasOrden();
 
         comprobar("Orden original aceptada", verificador.verificarRegistro(
                 solicitante, monto, beneficiario, descripcion, documento,

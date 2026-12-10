@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.datos;
 
 import java.io.IOException;
@@ -11,10 +15,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/**
- *
- * @author jdani
- */
+
+
+
+
 public class ConexionBD {
     private final String url;
     private final String usuario;
@@ -47,7 +51,7 @@ public class ConexionBD {
 
         return new ConexionBD(url, usuario, contrasena);
     }
-    
+
     private static Path localizarArchivoConfiguracion() throws IOException {
     String rutaConfigurada =
             System.getProperty("securevault.db.config");

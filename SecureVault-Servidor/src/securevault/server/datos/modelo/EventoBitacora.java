@@ -1,9 +1,12 @@
-package securevault.server.datos;
+/**
+ *
+ * @author daniel
+ */
+package securevault.server.datos.modelo;
 
 import java.util.Objects;
 
-/** Representa un evento de bitácora leído de la base de datos. */
-public final class EventoBitacora {
+ public final class EventoBitacora {
 
     private static final int TAMANO_HASH = 32;
 
@@ -26,13 +29,13 @@ public final class EventoBitacora {
             byte[] hashAnterior,
             byte[] hashEvento) {
 
-        // Los valores leídos se conservan para que el verificador pueda
-        // reportar alteraciones en vez de abortar al construir el modelo.
+
+
         this.eventoId = eventoId;
         this.fechaEpochMs = fechaEpochMs;
         this.usuarioId = usuarioId;
-        // Se preserva el texto leído aunque esté vacío para que la auditoría
-        // pueda marcar el registro como corrompido en vez de abortar la carga.
+
+
         this.accion = Objects.requireNonNull(accion, "La acción es obligatoria.");
         this.resultado = Objects.requireNonNull(
                 resultado, "El resultado es obligatorio.");

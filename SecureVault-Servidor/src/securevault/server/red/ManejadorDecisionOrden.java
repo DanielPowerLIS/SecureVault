@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.red;
 
 import java.io.IOException;
@@ -25,20 +29,20 @@ import securevault.comun.protocolo.CamposOrden;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
-import securevault.server.datos.LlavePublicaRepository;
-import securevault.server.datos.OrdenRepository;
+import securevault.server.datos.repository.OrdenRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 import securevault.server.seguridad.DesafioMfaCorreo;
 import securevault.server.seguridad.DescifradorAutenticacion;
 import securevault.server.seguridad.ServicioBitacora;
 import securevault.server.seguridad.ServicioMfaDecision;
 import securevault.server.seguridad.ServicioTokenHmac;
 import securevault.server.seguridad.Token;
-import securevault.server.seguridad.VerificadorDecisionOrden;
+import securevault.server.seguridad.VerificadorFirmasOrden;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class ManejadorDecisionOrden implements ManejadorMensaje {
 
     private static final Logger REGISTRO = Logger.getLogger(ManejadorDecisionOrden.class.getName());
@@ -55,17 +59,17 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
     }
 
     private final ServicioTokenHmac tokens;
-    private final LlavePublicaRepository llavesPublicas;
+    private final UsuarioRepository usuarios;
     private final OrdenRepository ordenes;
     private final ServicioMfaDecision mfa;
     private final DescifradorAutenticacion descifrador;
     private final ServicioBitacora bitacora;
 
-    public ManejadorDecisionOrden(ServicioTokenHmac tokens, LlavePublicaRepository llavesPublicas,
+    public ManejadorDecisionOrden(ServicioTokenHmac tokens, UsuarioRepository usuarios,
             OrdenRepository ordenes, ServicioMfaDecision mfa,
             DescifradorAutenticacion descifrador, ServicioBitacora bitacora) {
         this.tokens = Objects.requireNonNull(tokens);
-        this.llavesPublicas = Objects.requireNonNull(llavesPublicas);
+        this.usuarios = Objects.requireNonNull(usuarios);
         this.ordenes = Objects.requireNonNull(ordenes);
         this.mfa = Objects.requireNonNull(mfa);
         this.descifrador = Objects.requireNonNull(descifrador);
@@ -82,7 +86,7 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
             if (!"AUTORIZADOR".equals(sesion.getRolCodigo())) {
                 throw new RechazoDecision(CodigoError.PERMISO_DENEGADO);
             }
-            try (Solicitud solicitud = leerSolicitud(peticion)) {
+            try (SolicitudDecisionOrden solicitud = leerSolicitud(peticion)) {
                 return peticion.getTipo() == TipoMensaje.SOLICITAR_MFA_DECISION
                         ? solicitarCodigo(peticion, sesion, solicitud)
                         : confirmarDecision(peticion, sesion, solicitud);
@@ -106,7 +110,8 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
         return Mensaje.crearError(error);
     }
 
-    private Mensaje solicitarCodigo(Mensaje peticion, Token sesion, Solicitud solicitud)
+    private Mensaje solicitarCodigo(
+            Mensaje peticion, Token sesion, SolicitudDecisionOrden solicitud)
             throws SQLException, GeneralSecurityException, IOException {
         Optional<DetalleOrden> encontrado;
         try {
@@ -118,13 +123,13 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
             throw new RechazoDecision(CodigoError.ORDEN_NO_DISPONIBLE);
         }
         DetalleOrden detalle = encontrado.get();
-        Optional<byte[]> publica = llavesPublicas.buscarPorUsuarioId(sesion.getUsuarioId());
+        Optional<byte[]> publica = usuarios.buscarLlavePublicaPorUsuarioId(sesion.getUsuarioId());
         if (!publica.isPresent()) {
             throw new RechazoDecision(CodigoError.LLAVE_PUBLICA_NO_REGISTRADA);
         }
         byte[] publicaDer = publica.get();
         try {
-            if (!new VerificadorDecisionOrden().verificarFirmas(detalle,
+            if (!new VerificadorFirmasOrden().verificarDecision(detalle,
                     new UsuarioId(sesion.getUsuarioId()), solicitud.decision, publicaDer, solicitud.firma)) {
                 throw new RechazoDecision(CodigoError.FIRMA_INVALIDA);
             }
@@ -161,7 +166,8 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
         }
     }
 
-    private Mensaje confirmarDecision(Mensaje peticion, Token sesion, Solicitud solicitud)
+    private Mensaje confirmarDecision(
+            Mensaje peticion, Token sesion, SolicitudDecisionOrden solicitud)
             throws SQLException, ExcepcionCifrado, GeneralSecurityException {
         final boolean registrada;
         try {
@@ -214,7 +220,7 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
         return vigente.get();
     }
 
-    private static Solicitud leerSolicitud(Mensaje peticion) {
+    private static SolicitudDecisionOrden leerSolicitud(Mensaje peticion) {
         boolean pedirCodigo = peticion.getTipo() == TipoMensaje.SOLICITAR_MFA_DECISION;
         if ((!pedirCodigo && peticion.getTipo() != TipoMensaje.AUTORIZAR_ORDEN
                 && peticion.getTipo() != TipoMensaje.RECHAZAR_ORDEN)
@@ -254,7 +260,8 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
             Arrays.fill(firmaBytes, (byte) 0);
             throw new IllegalArgumentException("El tamaño de la firma no es válido.");
         }
-        return new Solicitud(numero, decision, firmaBytes, desafio, codigoCifrado);
+        return new SolicitudDecisionOrden(
+                numero, decision, firmaBytes, desafio, codigoCifrado);
     }
 
     private boolean registrarRechazo(TipoMensaje tipo, Long usuarioId, CodigoError error) {
@@ -269,34 +276,4 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
         }
     }
 
-    private static final class Solicitud implements AutoCloseable {
-        private final Folio folio;
-        private final DecisionOrden decision;
-        private final byte[] firma;
-        private final String desafioId;
-        private final String codigoCifrado;
-
-        private Solicitud(Folio folio, DecisionOrden decision, byte[] firma,
-                String desafioId, String codigoCifrado) {
-            this.folio = folio;
-            this.decision = decision;
-            this.firma = firma;
-            this.desafioId = desafioId;
-            this.codigoCifrado = codigoCifrado;
-        }
-
-        @Override
-        public void close() {
-            Arrays.fill(firma, (byte) 0);
-        }
-    }
-
-    private static final class RechazoDecision extends GeneralSecurityException {
-        private final CodigoError codigo;
-
-        private RechazoDecision(CodigoError codigo) {
-            super(codigo.name());
-            this.codigo = codigo;
-        }
-    }
 }

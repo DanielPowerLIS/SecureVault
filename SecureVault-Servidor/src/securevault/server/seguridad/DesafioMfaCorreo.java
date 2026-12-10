@@ -1,6 +1,10 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
-/** Identificador y vencimiento del desafío enviado al correo del usuario. */
+
 public final class DesafioMfaCorreo {
 
     private final String desafioMfaId;

@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.nio.charset.StandardCharsets;
@@ -10,10 +14,10 @@ import securevault.comun.dominio.DocumentosRespaldo;
 import securevault.comun.dominio.Folio;
 import securevault.comun.dominio.UsuarioId;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class CifradorDatosOrden implements AutoCloseable {
 
     public enum Campo {

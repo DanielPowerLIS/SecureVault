@@ -1,4 +1,8 @@
-package securevault.server.datos;
+/**
+ *
+ * @author daniel
+ */
+package securevault.server.datos.repository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -8,8 +12,10 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import securevault.server.datos.ConexionBD;
+import securevault.server.datos.modelo.EventoBitacora;
 
-/** Lee e inserta eventos de la bitácora sin actualizar ni borrar registros. */
+
 public final class BitacoraRepository {
 
     private static final int TAMANO_HASH = 32;
@@ -38,9 +44,9 @@ public final class BitacoraRepository {
         this.conexionBD = conexionBD;
     }
 
-    /**
-     * Devuelve el hash del último evento o 32 bytes en cero si la tabla está vacía.
-     */
+
+
+
     public byte[] obtenerUltimoHashEvento() throws SQLException {
         try (Connection conexion = conexionBD.abrir()) {
             return obtenerUltimoHashEvento(conexion);

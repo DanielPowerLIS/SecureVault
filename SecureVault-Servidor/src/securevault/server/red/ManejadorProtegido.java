@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.red;
 
 import java.security.GeneralSecurityException;
@@ -11,10 +15,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
-import securevault.server.seguridad.ControlAcceso;
+import securevault.server.seguridad.ServicioBitacora;
+import securevault.server.seguridad.ServicioTokenHmac;
 import securevault.server.seguridad.Token;
 
-/** Valida la sesión y el rol antes de delegar una operación protegida. */
+
 public final class ManejadorProtegido implements ManejadorMensaje {
 
     private static final Logger REGISTRO =
@@ -28,15 +33,18 @@ public final class ManejadorProtegido implements ManejadorMensaje {
     private static final String DETALLE_PERMISO_DENEGADO = "El rol no tiene permiso para la operación.";
     private static final String DETALLE_ERROR = "La operación no se completó.";
 
-    private final ControlAcceso control;
+    private final ServicioTokenHmac tokens;
+    private final ServicioBitacora bitacora;
     private final ManejadorMensaje manejador;
     private final Set<String> rolesPermitidos;
 
     public ManejadorProtegido(
-            ControlAcceso control,
+            ServicioTokenHmac tokens,
+            ServicioBitacora bitacora,
             ManejadorMensaje manejador,
             Set<String> rolesPermitidos) {
-        this.control = Objects.requireNonNull(control);
+        this.tokens = Objects.requireNonNull(tokens);
+        this.bitacora = Objects.requireNonNull(bitacora);
         this.manejador = Objects.requireNonNull(manejador);
 
         Objects.requireNonNull(rolesPermitidos);
@@ -49,12 +57,12 @@ public final class ManejadorProtegido implements ManejadorMensaje {
                 new HashSet<>(rolesPermitidos));
     }
 
-    /** Responde la petición y registra en la bitácora quién la hizo y cómo terminó. */
+
     @Override
     public Mensaje atender(Mensaje peticion) {
         final Optional<Token> resultado;
         try {
-            resultado = control.getTokens().validar(
+            resultado = tokens.validar(
                     peticion.getCampo(Mensaje.CAMPO_TOKEN),
                     System.currentTimeMillis());
         } catch (SQLException | GeneralSecurityException excepcion) {
@@ -91,7 +99,7 @@ public final class ManejadorProtegido implements ManejadorMensaje {
             Mensaje peticion,
             Mensaje respuesta) {
         try {
-            control.getBitacora().registrarEvento(
+            bitacora.registrarEvento(
                     usuarioId,
                     peticion.getTipo().name(),
                     resultadoDe(respuesta),

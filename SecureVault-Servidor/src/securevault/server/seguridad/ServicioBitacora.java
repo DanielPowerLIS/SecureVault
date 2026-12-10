@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.io.ByteArrayOutputStream;
@@ -13,10 +17,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import securevault.server.datos.BitacoraRepository;
-import securevault.server.datos.EventoBitacora;
+import securevault.server.datos.modelo.EventoBitacora;
+import securevault.server.datos.repository.BitacoraRepository;
 
-/** Escribe y verifica la cadena SHA-256 de la bitácora de seguridad. */
+
 public final class ServicioBitacora {
 
     private static final int TAMANO_HASH = 32;
@@ -34,13 +38,13 @@ public final class ServicioBitacora {
         this.repositorio = Objects.requireNonNull(repositorio);
     }
 
-    /**
-     * Agrega un evento. El detalle debe estar sanitizado: nunca debe contener
-     * contraseñas, códigos MFA ni tokens.
-     *
-     * La sincronización serializa escrituras dentro de una única instancia
-     * del servidor.
-     */
+
+
+
+
+
+
+
     public synchronized void registrarEvento(
             Long usuarioId,
             String accion,
@@ -99,7 +103,7 @@ public final class ServicioBitacora {
         }
     }
 
-    /** Devuelve un resultado de auditoría por cada fila de la bitácora. */
+
     public List<ResultadoAuditoriaBitacora> verificarCadena()
             throws SQLException, GeneralSecurityException {
 

@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.red;
 
 import java.security.GeneralSecurityException;
@@ -27,17 +31,17 @@ import securevault.comun.protocolo.CamposOrden;
 import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
-import securevault.server.datos.LlavePublicaRepository;
-import securevault.server.datos.OrdenRepository;
+import securevault.server.datos.repository.OrdenRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 import securevault.server.seguridad.ServicioBitacora;
 import securevault.server.seguridad.ServicioTokenHmac;
 import securevault.server.seguridad.Token;
-import securevault.server.seguridad.VerificadorFirmaOrden;
+import securevault.server.seguridad.VerificadorFirmasOrden;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class ManejadorRegistroOrden implements ManejadorMensaje {
 
     private static final Logger REGISTRO =
@@ -51,18 +55,18 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
                     CamposOrden.CAMPO_DOCUMENTO_CONTENIDO)));
 
     private final ServicioTokenHmac tokens;
-    private final LlavePublicaRepository llavesPublicas;
+    private final UsuarioRepository usuarios;
     private final OrdenRepository ordenes;
     private final ServicioBitacora bitacora;
-    private final VerificadorFirmaOrden verificador = new VerificadorFirmaOrden();
+    private final VerificadorFirmasOrden verificador = new VerificadorFirmasOrden();
 
     public ManejadorRegistroOrden(
             ServicioTokenHmac tokens,
-            LlavePublicaRepository llavesPublicas,
+            UsuarioRepository usuarios,
             OrdenRepository ordenes,
             ServicioBitacora bitacora) {
         this.tokens = Objects.requireNonNull(tokens);
-        this.llavesPublicas = Objects.requireNonNull(llavesPublicas);
+        this.usuarios = Objects.requireNonNull(usuarios);
         this.ordenes = Objects.requireNonNull(ordenes);
         this.bitacora = Objects.requireNonNull(bitacora);
     }
@@ -133,7 +137,7 @@ public final class ManejadorRegistroOrden implements ManejadorMensaje {
                     peticion.getCampo(CamposOrden.CAMPO_FIRMA_SOLICITANTE), 256, 512);
             DocumentosRespaldo documentos = leerDocumentos(peticion);
 
-            Optional<byte[]> llavePublica = llavesPublicas.buscarPorUsuarioId(
+            Optional<byte[]> llavePublica = usuarios.buscarLlavePublicaPorUsuarioId(
                     solicitanteId.getIdentificadorUsuario());
             if (!llavePublica.isPresent()) {
                 return Mensaje.crearError(CodigoError.LLAVE_PUBLICA_NO_REGISTRADA);

@@ -1,4 +1,8 @@
-package securevault.server.datos;
+/**
+ *
+ * @author daniel
+ */
+package securevault.server.datos.repository;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -20,6 +24,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import securevault.server.datos.ConexionBD;
 import securevault.comun.cifrado.ExcepcionCifrado;
 import securevault.comun.dominio.Beneficiario;
 import securevault.comun.dominio.Descripcion;
@@ -34,14 +39,13 @@ import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.dominio.UsuarioId;
 import securevault.server.seguridad.CifradorDatosOrden;
 import securevault.server.seguridad.CifradorDatosOrden.Campo;
-import securevault.server.seguridad.VerificadorFirmaOrden;
-import securevault.server.seguridad.VerificadorDecisionOrden;
+import securevault.server.seguridad.VerificadorFirmasOrden;
 import securevault.server.seguridad.ServicioBitacora;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class OrdenRepository {
 
     public static final int MAXIMO_ORDENES_POR_PAGINA = 8;
@@ -146,7 +150,7 @@ public final class OrdenRepository {
                                 return false;
                             }
                             detalle = encontrado.get();
-                            if (!new VerificadorDecisionOrden().verificarFirmas(
+                            if (!new VerificadorFirmasOrden().verificarDecision(
                                     detalle, autorizadorId, decision, publicaAutorizador, copiaFirma)) {
                                 throw new GeneralSecurityException("La firma de la decisión no es válida.");
                             }
@@ -385,7 +389,7 @@ public final class OrdenRepository {
                         solicitanteId, indice, filas.size()));
             }
             DocumentosRespaldo documentos = new DocumentosRespaldo(documentosLeidos);
-            if (!new VerificadorFirmaOrden().verificarRegistroConDocumentos(solicitanteId,
+            if (!new VerificadorFirmasOrden().verificarRegistroConDocumentos(solicitanteId,
                     resumen.getMonto(), resumen.getBeneficiario(), resumen.getDescripcion(),
                     documentos, llavePublica, firmaSolicitante)) {
                 throw new ExcepcionCifrado("La firma de la orden almacenada no es válida.");

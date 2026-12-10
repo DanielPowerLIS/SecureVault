@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.io.IOException;
@@ -16,10 +20,10 @@ import java.util.concurrent.ConcurrentMap;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- *
- * @author adair
- */
+
+
+
+
 public final class ServicioMfaDecision {
 
     private static final long VIGENCIA_MS = 3 * 60 * 1000L;

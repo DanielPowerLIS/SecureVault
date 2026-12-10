@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.security.GeneralSecurityException;
@@ -25,9 +29,8 @@ public final class VerificadorContrasena {
         return sal;
     }
 
-    /**
-     * Deriva el hash y consume la contraseña: limpia el char[] recibido.
-     */
+
+
     public byte[] derivarHash(
             char[] contrasena,
             byte[] sal,
@@ -58,9 +61,8 @@ public final class VerificadorContrasena {
         }
     }
 
-    /**
-     * Verifica y consume la contraseña: limpia el char[] recibido.
-     */
+
+
     public boolean verificar(
             char[] contrasena,
             byte[] sal,

@@ -1,12 +1,15 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.seguridad;
 
 import java.security.MessageDigest;
 import java.util.Arrays;
 
-/**
- * Estado temporal de un desafío MFA pendiente.
- * No conserva el código en claro; solo guarda su HMAC.
- */
+
+
+
 final class DesafioPendiente {
 
     private final UsuarioAutenticado usuario;

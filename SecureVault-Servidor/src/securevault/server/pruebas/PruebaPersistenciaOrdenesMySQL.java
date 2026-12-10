@@ -1,3 +1,7 @@
+/**
+ *
+ * @author daniel
+ */
 package securevault.server.pruebas;
 
 import java.io.IOException;
@@ -36,23 +40,23 @@ import securevault.comun.dominio.Monto;
 import securevault.comun.dominio.ResumenOrden;
 import securevault.comun.dominio.UsuarioId;
 import securevault.comun.firma.ContenidoFirmableOrden;
-import securevault.server.datos.BitacoraRepository;
 import securevault.server.datos.ConexionBD;
-import securevault.server.datos.LlavePublicaRepository;
-import securevault.server.datos.OrdenRepository;
+import securevault.server.datos.repository.BitacoraRepository;
+import securevault.server.datos.repository.OrdenRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 import securevault.server.seguridad.CifradorDatosOrden;
-import securevault.server.seguridad.ConfiguracionCifradoOrden;
+import securevault.server.seguridad.ConfiguracionSeguridadServidor;
 import securevault.server.seguridad.ResultadoAuditoriaBitacora;
 import securevault.server.seguridad.ServicioBitacora;
 
-/**
- * Prueba manual con MySQL real, sin iniciar el servidor ni usar login/MFA.
- * Utiliza cuentas de prueba existentes y cancela la transacción al terminar.
- * La pública del operador se sustituye solo dentro de esa transacción y se
- * comprueba su restauración después del ROLLBACK. No crea ni elimina usuarios.
- * Los roles del protocolo se prueban aparte; esta clase verifica almacenamiento.
- * Los contadores AUTO_INCREMENT pueden avanzar aunque se haga ROLLBACK.
- */
+
+
+
+
+
+
+
+
 public final class PruebaPersistenciaOrdenesMySQL {
 
     private static int pruebasCorrectas;
@@ -63,7 +67,8 @@ public final class PruebaPersistenciaOrdenesMySQL {
         String nombreOtroUsuario = args.length > 1 ? args[1] : "operador_prueba_2";
         ConexionBD configuracionReal = ConexionBD.cargarDesdeArchivo();
         try (Connection conexion = configuracionReal.abrir();
-             CifradorDatosOrden cifrador = ConfiguracionCifradoOrden.cargarCifrador()) {
+             CifradorDatosOrden cifrador =
+                     ConfiguracionSeguridadServidor.cargarCifradorDatosOrden()) {
 
             validarTablas(conexion);
             comprobar("Conexión a securevault y tablas InnoDB comprobadas", true);
@@ -98,16 +103,16 @@ public final class PruebaPersistenciaOrdenesMySQL {
                     }
 
                     ConexionBD conexionPrueba = puente.crearConfiguracion();
-                    LlavePublicaRepository llavesPublicas = new LlavePublicaRepository(conexionPrueba);
+                    UsuarioRepository usuarios = new UsuarioRepository(conexionPrueba);
                     byte[] publica = llaves.getPublic().getEncoded();
                     comprobar("Pública temporal registrada",
-                            llavesPublicas.registrarSiNoExiste(operador, publica));
+                            usuarios.registrarLlavePublicaSiNoExiste(operador, publica));
                     comprobar("Pública recuperada desde MySQL",
-                            Arrays.equals(publica, llavesPublicas.buscarPorUsuarioId(operador).get()));
+                            Arrays.equals(publica, usuarios.buscarLlavePublicaPorUsuarioId(operador).get()));
                     comprobar("La pública existente no se reemplaza",
-                            !llavesPublicas.registrarSiNoExiste(operador,
+                            !usuarios.registrarLlavePublicaSiNoExiste(operador,
                                     generador.generateKeyPair().getPublic().getEncoded())
-                            && Arrays.equals(publica, llavesPublicas.buscarPorUsuarioId(operador).get()));
+                            && Arrays.equals(publica, usuarios.buscarLlavePublicaPorUsuarioId(operador).get()));
 
                     UsuarioId solicitanteId = new UsuarioId(operador);
                     Monto monto = new Monto("9999999999999.99");
@@ -336,7 +341,7 @@ public final class PruebaPersistenciaOrdenesMySQL {
         System.out.println(pruebasCorrectas + ". " + nombre + ".");
     }
 
-    /** Mantiene una sola transacción real aunque el repositorio abra conexiones y pida COMMIT. */
+
     static final class PuenteTransaccion implements Driver, AutoCloseable {
         final String url = "jdbc:securevault-prueba:" + UUID.randomUUID();
         private final Connection conexion;

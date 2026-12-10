@@ -55,6 +55,7 @@
                 </columns>
             </TableView>
             <Label fx:id="estado" text="Listo." textFill="#555555" wrapText="true" />
+            <Label fx:id="avisoDecision" text="" textFill="#17365d" wrapText="true" />
             <HBox alignment="CENTER_LEFT" spacing="10.0">
                 <Button fx:id="botonAnterior" text="Anterior" onAction="#anteriorPagina" />
                 <Label fx:id="etiquetaPagina" text="Sin consulta" />

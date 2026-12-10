@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<BorderPane prefWidth="680.0" prefHeight="660.0" xmlns="http://javafx.com/javafx/8.0.171"
+            xmlns:fx="http://javafx.com/fxml/1" fx:controller="securevault.cliente.autorizador.DecisionOrdenControlador">
+    <top>
+        <VBox spacing="8.0">
+            <padding><Insets top="20.0" right="24.0" bottom="12.0" left="24.0" /></padding>
+            <Label fx:id="titulo" text="Decisión de la orden" textFill="#17365d">
+                <font><Font name="System Bold" size="22.0" /></font>
+            </Label>
+            <Label fx:id="resumen" text="" wrapText="true" />
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
+            <content>
+                <VBox spacing="14.0">
+                    <padding><Insets top="12.0" right="24.0" bottom="12.0" left="24.0" /></padding>
+                    <VBox fx:id="panelFirma" spacing="10.0">
+                        <Label text="Archivo de firma" />
+                        <TextField fx:id="rutaArchivo" editable="false" promptText="Selecciona tu archivo .p12" />
+                        <HBox spacing="10.0">
+                            <Button fx:id="botonSeleccionar" text="Seleccionar archivo" onAction="#seleccionarArchivo" />
+                            <Button fx:id="botonCrear" text="Crear archivo nuevo" onAction="#crearArchivo" />
+                        </HBox>
+                        <Label text="Contraseña del archivo (mínimo 12 caracteres)" />
+                        <PasswordField fx:id="contrasena" promptText="Contraseña del .p12" />
+                        <Label fx:id="etiquetaConfirmacion" text="Confirmar contraseña del archivo nuevo" />
+                        <PasswordField fx:id="confirmacionContrasena" promptText="Repite la contraseña" />
+                        <Label fx:id="etiquetaMotivo" text="Motivo" />
+                        <TextArea fx:id="motivo" wrapText="true" prefRowCount="3" promptText="Hasta 500 caracteres" />
+                        <Button fx:id="botonSolicitar" text="Firmar y solicitar código" onAction="#solicitarCodigo" />
+                    </VBox>
+                    <VBox fx:id="panelMfa" spacing="12.0" alignment="CENTER" visible="false" managed="false">
+                        <Label text="Confirma la decisión con el código recibido por correo." wrapText="true" />
+                        <Label fx:id="decisionFirmada" text="" wrapText="true" minWidth="0.0" maxWidth="Infinity" />
+                        <Label fx:id="vencimiento" text="" wrapText="true" />
+                        <Label fx:id="codigoVisible" text="" minHeight="36.0">
+                            <font><Font name="System Bold" size="24.0" /></font>
+                        </Label>
+                        <GridPane hgap="8.0" vgap="8.0" alignment="CENTER">
+                            <Button text="1" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                            <Button text="2" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                            <Button text="3" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="2" GridPane.rowIndex="0" />
+                            <Button text="4" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                            <Button text="5" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                            <Button text="6" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                            <Button text="7" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                            <Button text="8" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                            <Button text="9" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                            <Button text="Borrar" onAction="#borrarUltimo" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                            <Button text="0" onAction="#agregarDigito" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                            <Button text="Limpiar" onAction="#limpiarCodigo" prefWidth="76.0" prefHeight="40.0" GridPane.columnIndex="2" GridPane.rowIndex="3" />
+                        </GridPane>
+                        <Button fx:id="botonConfirmar" text="Confirmar decisión" onAction="#confirmarDecision" />
+                        <Button fx:id="botonNuevoCodigo" text="Solicitar otro código" onAction="#solicitarNuevoCodigo" />
+                    </VBox>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <VBox spacing="12.0">
+            <padding><Insets top="12.0" right="24.0" bottom="20.0" left="24.0" /></padding>
+            <Label fx:id="estado" text="" wrapText="true" minWidth="0.0" maxWidth="Infinity" />
+            <HBox alignment="CENTER_RIGHT"><Button fx:id="botonVolver" text="Volver al detalle" onAction="#volver" /></HBox>
+        </VBox>
+    </bottom>
+</BorderPane>

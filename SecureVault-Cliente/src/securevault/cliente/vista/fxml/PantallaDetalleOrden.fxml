@@ -97,9 +97,9 @@
                 <Button fx:id="botonDescargarDocumento" mnemonicParsing="false"
                         text="Descargar documento" onAction="#descargarDocumento" disable="true" />
                 <Button fx:id="botonAutorizar" disable="true"
-                        mnemonicParsing="false" text="Autorizar" />
+                        mnemonicParsing="false" text="Autorizar" onAction="#autorizar" />
                 <Button fx:id="botonRechazar" disable="true"
-                        mnemonicParsing="false" text="Rechazar" />
+                        mnemonicParsing="false" text="Rechazar" onAction="#rechazar" />
             </HBox>
         </VBox>
     </center>

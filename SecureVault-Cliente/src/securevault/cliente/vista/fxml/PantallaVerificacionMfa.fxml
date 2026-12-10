@@ -46,6 +46,7 @@
             </children>
         </GridPane>
         <Button text="Verificar" onAction="#verificarCodigo" defaultButton="true" prefWidth="190.0" />
+        <Button text="Regresar" onAction="#regresarAlLogin" cancelButton="true" prefWidth="190.0" />
         <Label fx:id="estado" text="" wrapText="true" maxWidth="300.0" />
     </children>
 </VBox>

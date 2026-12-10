@@ -89,6 +89,7 @@ public final class AuditorControlador {
 
     public void mostrarRegistros(List<RegistroBitacora> registros) {
         tabla.setItems(FXCollections.observableArrayList(registros));
+        tabla.refresh();
     }
 
     public void mostrarEstado(String mensaje) {

@@ -24,18 +24,11 @@ public final class CanalCifrado {
     private final CifradorAesGcm cifradorAes;
     private byte[] llaveSesion;
 
-    /**
-     * Prepara un canal sin llave de sesión; cada conexión usa su propio canal.
-     */
     public CanalCifrado() {
         this.cifradorHibrido = new CifradorHibrido();
         this.cifradorAes = new CifradorAesGcm();
     }
 
-    /**
-     * Del lado del cliente: crea la llave de sesión, la mete en un sobre RSA-OAEP
-     * con la llave pública del servidor y cifra la petición con AES-GCM.
-     */
     public byte[] cifrarPeticion(PublicKey llavePublicaServidor, Mensaje peticion) throws ExcepcionCifrado {
         Objects.requireNonNull(llavePublicaServidor, MENSAJE_LLAVE_NULA);
         Objects.requireNonNull(peticion, MENSAJE_MENSAJE_NULO);
@@ -49,10 +42,6 @@ public final class CanalCifrado {
                 .array();
     }
 
-    /**
-     * Del lado del servidor: abre el sobre con la llave privada para obtener la
-     * llave de sesión y descifra la petición.
-     */
     public Mensaje descifrarPeticion(PrivateKey llavePrivadaServidor, byte[] trama)
             throws ExcepcionCifrado, ExcepcionProtocolo {
         Objects.requireNonNull(llavePrivadaServidor, MENSAJE_LLAVE_NULA);
@@ -77,25 +66,16 @@ public final class CanalCifrado {
         return descifrar(cuerpo);
     }
 
-    /**
-     * Del lado del servidor: cifra la respuesta con la llave de sesión de la petición.
-     */
     public byte[] cifrarRespuesta(Mensaje respuesta) throws ExcepcionCifrado {
         Objects.requireNonNull(respuesta, MENSAJE_MENSAJE_NULO);
         return cifrar(respuesta);
     }
 
-    /**
-     * Del lado del cliente: descifra la respuesta con la llave de sesión que creó.
-     */
     public Mensaje descifrarRespuesta(byte[] trama) throws ExcepcionCifrado, ExcepcionProtocolo {
         Objects.requireNonNull(trama, MENSAJE_TRAMA_INVALIDA);
         return descifrar(trama);
     }
 
-    /**
-     * Borra la llave de sesión de la memoria.
-     */
     public void cerrar() {
         if (llaveSesion != null) {
             Arrays.fill(llaveSesion, (byte) 0);

@@ -16,9 +16,6 @@ public final class DireccionServidor {
     private final String host;
     private final int puerto;
 
-    /**
-     * Guarda el host y el puerto del servidor central si los dos son válidos.
-     */
     public DireccionServidor(String host, int puerto) {
         Objects.requireNonNull(host, MENSAJE_HOST_NULO);
         boolean esHostVacio = host.trim().isEmpty();

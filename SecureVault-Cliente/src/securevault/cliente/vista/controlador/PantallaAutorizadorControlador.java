@@ -92,9 +92,6 @@ public class PantallaAutorizadorControlador implements Initializable {
     private EventHandler<WindowEvent> alCerrar;
     private EventHandler<WindowEvent> alOcultar;
 
-    /**
-     * Initializes the controller class.
-     */
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         columnaFolio.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getFolio().toString()));

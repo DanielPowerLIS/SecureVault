@@ -2,7 +2,6 @@ package securevault.cliente.auditor;
 
 import java.util.Objects;
 
-/** Representa un evento consultado y su estado de integridad. */
 public final class RegistroBitacora {
 
     private final long eventoId;

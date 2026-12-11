@@ -13,7 +13,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
-/** Cifra sobres pequeños con AES-GCM y envuelve la llave AES con RSA-OAEP. */
 public final class CifradorHibrido {
 
     public static final byte TIPO_LOGIN = 1;
@@ -34,9 +33,6 @@ public final class CifradorHibrido {
     private final SecureRandom aleatorio = new SecureRandom();
     private final CifradorAesGcm cifradorAes = new CifradorAesGcm();
 
-    /**
-     * Crea un sobre con encabezado autenticado, llave AES envuelta y datos GCM.
-     */
     public byte[] cifrar(
             PublicKey llavePublicaServidor,
             byte tipo,
@@ -78,7 +74,6 @@ public final class CifradorHibrido {
         }
     }
 
-    /** Descifra un sobre y comprueba el tipo esperado y la etiqueta GCM. */
     public byte[] descifrar(
             PrivateKey llavePrivadaServidor,
             byte tipoEsperado,

@@ -27,18 +27,12 @@ final class ReenvioConexion implements Runnable {
     private final DireccionServidor servidor;
     private final FirmadorHmac firmador;
 
-    /**
-     * Guarda la conexión del cliente, la dirección del servidor central y el firmador.
-     */
     ReenvioConexion(Socket cliente, DireccionServidor servidor, FirmadorHmac firmador) {
         this.cliente = Objects.requireNonNull(cliente, MENSAJE_CLIENTE_NULO);
         this.servidor = Objects.requireNonNull(servidor, MENSAJE_SERVIDOR_NULO);
         this.firmador = Objects.requireNonNull(firmador, MENSAJE_FIRMADOR_NULO);
     }
 
-    /**
-     * Pasa la petición firmada al servidor y la respuesta de regreso, sin leer su contenido.
-     */
     @Override
     public void run() {
         try (Socket conexionCliente = cliente;

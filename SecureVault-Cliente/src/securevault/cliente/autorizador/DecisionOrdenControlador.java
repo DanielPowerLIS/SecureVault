@@ -340,6 +340,7 @@ public final class DecisionOrdenControlador {
     }
 
     private void tratarError(Throwable causa, boolean confirmando) {
+        REGISTRO.log(Level.SEVERE, MENSAJE_FALLA_DECISION, causa);
         limpiarSecretos();
         if (causa instanceof ExcepcionDecisionNoConfirmada) {
             resultadoSinConfirmar = true; actualizarPendientes = true;
@@ -369,18 +370,17 @@ public final class DecisionOrdenControlador {
                     : "El código ya no está disponible. Solicita uno nuevo.");
         } else if (causa instanceof GeneralSecurityException) {
             descartarPendiente(); Alertas.error(estado, "No se pudo verificar el archivo o firmar la decisión. Revisa tu archivo de firma."
-                    + PREFIJO_CAUSA + registrarCausa(causa));
+                    + PREFIJO_CAUSA + describirCausa(causa));
         } else {
             descartarPendiente();
             Alertas.error(estado, "No se pudo preparar la firma o solicitar el código. Revisa el archivo, la contraseña y la conexión."
                     + (crearArchivo ? "" : " Conserva el mismo archivo para volver a intentarlo.")
-                    + PREFIJO_CAUSA + registrarCausa(causa));
+                    + PREFIJO_CAUSA + describirCausa(causa));
         }
         programarCaducidad(); actualizarControles();
     }
 
-    private static String registrarCausa(Throwable causa) {
-        REGISTRO.log(Level.SEVERE, MENSAJE_FALLA_DECISION, causa);
+    private static String describirCausa(Throwable causa) {
         String descripcion = CAUSA_DESCONOCIDA;
         if (causa != null) {
             Throwable raiz = causa;

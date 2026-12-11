@@ -163,7 +163,6 @@ public final class VerificacionMfaControlador {
         }
     }
 
-    /** Descarta el código escrito y regresa al inicio de sesión para pedir uno nuevo. */
     @FXML
     private void regresarAlLogin() {
         campoCodigo.clear();

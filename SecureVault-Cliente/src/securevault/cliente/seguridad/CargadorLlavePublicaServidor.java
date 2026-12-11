@@ -10,7 +10,6 @@ import java.security.interfaces.RSAKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 
-/** Carga y valida la llave pública RSA del servidor incluida como recurso. */
 public final class CargadorLlavePublicaServidor {
 
     private static final String RECURSO =

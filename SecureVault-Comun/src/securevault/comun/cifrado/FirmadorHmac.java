@@ -29,9 +29,6 @@ public final class FirmadorHmac {
     private final byte[] accessKeyId;
     private final SecretKeySpec llave;
 
-    /**
-     * Guarda el Access Key ID y la llave compartida si los dos tienen el formato y tamaño correctos.
-     */
     public FirmadorHmac(String accessKeyId, byte[] psk) {
         Objects.requireNonNull(accessKeyId, MENSAJE_ID_NULO);
         Objects.requireNonNull(psk, MENSAJE_PSK_NULA);
@@ -45,9 +42,6 @@ public final class FirmadorHmac {
         this.llave = new SecretKeySpec(psk, ALGORITMO);
     }
 
-    /**
-     * Crea el firmador con el Access Key ID y la llave de las variables de entorno.
-     */
     public static FirmadorHmac desdeVariablesEntorno() {
         String accessKeyId = System.getenv(VARIABLE_ACCESS_KEY_ID);
         String psk = Objects.requireNonNull(System.getenv(VARIABLE_PSK), MENSAJE_PSK_NULA);
@@ -58,9 +52,6 @@ public final class FirmadorHmac {
         return accessKeyId.clone();
     }
 
-    /**
-     * Calcula la firma del Access Key ID junto con el contenido.
-     */
     public byte[] firmar(byte[] contenido) throws GeneralSecurityException {
         Mac mac = Mac.getInstance(ALGORITMO);
         mac.init(llave);
@@ -68,9 +59,6 @@ public final class FirmadorHmac {
         return mac.doFinal(contenido);
     }
 
-    /**
-     * Revisa que el Access Key ID y la firma recibidos coincidan con los propios.
-     */
     public boolean verificar(byte[] accessKeyIdRecibido, byte[] contenido, byte[] firma) throws GeneralSecurityException {
         boolean esMismoId = MessageDigest.isEqual(accessKeyId, accessKeyIdRecibido);
         boolean esMismaFirma = MessageDigest.isEqual(firmar(contenido), firma);

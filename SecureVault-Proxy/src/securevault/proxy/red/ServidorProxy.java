@@ -35,9 +35,6 @@ public final class ServidorProxy {
     private final LimitadorPeticiones limitador;
     private final ExecutorService hilos;
 
-    /**
-     * Prepara el proxy con su puerto, la dirección del servidor central y el firmador.
-     */
     public ServidorProxy(int puerto, DireccionServidor servidor, FirmadorHmac firmador) {
         this.puerto = puerto;
         this.servidor = Objects.requireNonNull(servidor, MENSAJE_SERVIDOR_NULO);
@@ -47,9 +44,6 @@ public final class ServidorProxy {
                 new ArrayBlockingQueue<>(CLIENTES_EN_ESPERA));
     }
 
-    /**
-     * Abre el puerto y pasa a un hilo cada cliente que no excede el límite de peticiones.
-     */
     public void iniciar() throws IOException {
         try (ServerSocket socketServidor = new ServerSocket(puerto)) {
             while (!socketServidor.isClosed()) {
@@ -67,9 +61,6 @@ public final class ServidorProxy {
         }
     }
 
-    /**
-     * Da el cliente a un hilo; si la cola está llena, lo cierra.
-     */
     private void entregar(Socket cliente) {
         try {
             hilos.execute(new ReenvioConexion(cliente, servidor, firmador));
@@ -79,9 +70,6 @@ public final class ServidorProxy {
         }
     }
 
-    /**
-     * Cierra una conexión que no se va a atender.
-     */
     private static void cerrar(Socket cliente) {
         try {
             cliente.close();

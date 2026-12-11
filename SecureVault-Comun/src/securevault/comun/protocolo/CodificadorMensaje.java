@@ -9,12 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Convierte un {@link Mensaje} en bytes y de regreso. Formato: longitud y
- * texto UTF-8 del tipo, número de campos y, por cada campo, longitud y texto
- * del nombre seguidos de longitud y texto del valor. Las longitudes son
- * enteros de 4 bytes.
- */
 public final class CodificadorMensaje {
 
     private static final int BYTES_ENTERO = Integer.BYTES;
@@ -30,12 +24,6 @@ public final class CodificadorMensaje {
     private CodificadorMensaje() {
     }
 
-    /**
-     * Convierte un mensaje en bytes.
-     *
-     * @param mensaje mensaje a convertir
-     * @return bytes del mensaje
-     */
     public static byte[] codificar(Mensaje mensaje) {
         Objects.requireNonNull(mensaje, MENSAJE_NULO);
         byte[] tipo = aBytes(mensaje.getTipo().name());
@@ -57,13 +45,6 @@ public final class CodificadorMensaje {
         return escritor.array();
     }
 
-    /**
-     * Reconstruye un mensaje a partir de sus bytes.
-     *
-     * @param datos bytes producidos por {@link #codificar(Mensaje)}
-     * @return mensaje reconstruido
-     * @throws ExcepcionProtocolo si los bytes no respetan el formato
-     */
     public static Mensaje decodificar(byte[] datos) throws ExcepcionProtocolo {
         Objects.requireNonNull(datos, MENSAJE_DATOS_NULOS);
         ByteBuffer lector = ByteBuffer.wrap(datos);

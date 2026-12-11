@@ -95,7 +95,7 @@ public class PantallaAutorizadorControlador implements Initializable {
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         columnaFolio.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getFolio().toString()));
-        columnaSolicitante.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getSolicitanteId().toString()));
+        columnaSolicitante.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getNombreSolicitante()));
         columnaFecha.setCellValueFactory(c -> new ReadOnlyStringWrapper(FORMATO_FECHA.format(
                 Instant.ofEpochMilli(c.getValue().getFechaCreacionEpochMs()))));
         columnaMonto.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getMonto().toString()));

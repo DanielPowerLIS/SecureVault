@@ -199,7 +199,8 @@ public final class AuditorControlador {
                 }
                 anterior = eventoId;
                 long fecha = Long.parseLong(respuesta.getCampo(prefijo + "fechaEpochMs"));
-                String usuario = formatearUsuario(respuesta.getCampo(prefijo + "usuarioId"));
+                String usuario = formatearUsuario(respuesta.getCampo(prefijo + "usuarioId"),
+                        respuesta.getCampo(prefijo + Mensaje.CAMPO_NOMBRE_USUARIO));
                 String accion = respuesta.getCampo(prefijo + "accion");
                 RegistroBitacora registro;
                 if (auditar) {
@@ -365,10 +366,15 @@ public final class AuditorControlador {
                 .format(FORMATO_FECHA);
     }
 
-    private static String formatearUsuario(String usuarioId) {
-        if (usuarioId == null || usuarioId.isEmpty()) {
-            return "Sistema";
+    private static String formatearUsuario(String usuarioId, String nombreUsuario) {
+        boolean sinUsuario = usuarioId == null || usuarioId.isEmpty();
+        boolean tieneNombre = nombreUsuario != null && !nombreUsuario.isEmpty();
+        String usuario = "Usuario " + usuarioId;
+        if (sinUsuario) {
+            usuario = "Sistema";
+        } else if (tieneNombre) {
+            usuario = nombreUsuario;
         }
-        return "Usuario " + usuarioId;
+        return usuario;
     }
 }

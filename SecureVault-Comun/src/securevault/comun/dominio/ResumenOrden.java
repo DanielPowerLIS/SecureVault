@@ -10,6 +10,7 @@ public final class ResumenOrden {
 
     private final Folio folio;
     private final UsuarioId solicitanteId;
+    private final String nombreSolicitante;
     private final Monto monto;
     private final Beneficiario beneficiario;
     private final Descripcion descripcion;
@@ -19,6 +20,7 @@ public final class ResumenOrden {
     public ResumenOrden(
             Folio folio,
             UsuarioId solicitanteId,
+            String nombreSolicitante,
             Monto monto,
             Beneficiario beneficiario,
             Descripcion descripcion,
@@ -28,6 +30,12 @@ public final class ResumenOrden {
         this.folio = Objects.requireNonNull(folio, "El folio es obligatorio.");
         this.solicitanteId = Objects.requireNonNull(
                 solicitanteId, "El solicitante es obligatorio.");
+        Objects.requireNonNull(nombreSolicitante, "El nombre del solicitante es obligatorio.");
+        boolean nombreVacio = nombreSolicitante.trim().isEmpty();
+        if (nombreVacio) {
+            throw new IllegalArgumentException("El nombre del solicitante no puede estar vacío.");
+        }
+        this.nombreSolicitante = nombreSolicitante;
         this.monto = Objects.requireNonNull(monto, "El monto es obligatorio.");
         this.beneficiario = Objects.requireNonNull(
                 beneficiario, "El beneficiario es obligatorio.");
@@ -48,6 +56,10 @@ public final class ResumenOrden {
 
     public UsuarioId getSolicitanteId() {
         return solicitanteId;
+    }
+
+    public String getNombreSolicitante() {
+        return nombreSolicitante;
     }
 
     public Monto getMonto() {

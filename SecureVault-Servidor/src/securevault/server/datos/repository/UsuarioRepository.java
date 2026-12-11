@@ -8,8 +8,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import securevault.server.datos.ConexionBD;
 import securevault.server.datos.modelo.UsuarioAutenticacion;
 
@@ -140,6 +144,31 @@ public class UsuarioRepository {
                 return Optional.of(llavePublicaDer);
             }
         }
+    }
+
+    public Map<Long, String> buscarNombresPorUsuarioIds(Set<Long> usuarioIds) throws SQLException {
+        Objects.requireNonNull(usuarioIds, "Los identificadores de usuario son obligatorios.");
+        Map<Long, String> nombres = new HashMap<>();
+        if (!usuarioIds.isEmpty()) {
+            for (Long usuarioId : usuarioIds) {
+                validarUsuarioId(Objects.requireNonNull(usuarioId, "El identificador del usuario es obligatorio."));
+            }
+            String marcadores = String.join(", ", Collections.nCopies(usuarioIds.size(), "?"));
+            String sql = "SELECT usuario_id, nombre_usuario FROM usuarios WHERE usuario_id IN (" + marcadores + ")";
+            try (Connection conexion = conexionBD.abrir();
+                 PreparedStatement consulta = conexion.prepareStatement(sql)) {
+                int posicion = 1;
+                for (Long usuarioId : usuarioIds) {
+                    consulta.setLong(posicion++, usuarioId);
+                }
+                try (ResultSet resultado = consulta.executeQuery()) {
+                    while (resultado.next()) {
+                        nombres.put(resultado.getLong("usuario_id"), resultado.getString("nombre_usuario"));
+                    }
+                }
+            }
+        }
+        return Collections.unmodifiableMap(nombres);
     }
 
     private static void validarUsuarioId(long usuarioId) {

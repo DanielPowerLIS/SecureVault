@@ -188,8 +188,7 @@ public class PantallaDetalleOrdenControlador implements Initializable {
             ResumenOrden resumen = detalle.getResumen();
             valorFolio.setText(resumen.getFolio().toString());
             valorEstado.setText(resumen.getEstado().name());
-            valorSolicitante.setText(soloPendientes ? "Usuario " + resumen.getSolicitanteId()
-                    : sesion.getNombreUsuario() + " (" + resumen.getSolicitanteId() + ")");
+            valorSolicitante.setText(resumen.getNombreSolicitante());
             valorFecha.setText(FORMATO_FECHA.format(
                     Instant.ofEpochMilli(resumen.getFechaCreacionEpochMs())));
             valorMonto.setText(resumen.getMonto().toString());

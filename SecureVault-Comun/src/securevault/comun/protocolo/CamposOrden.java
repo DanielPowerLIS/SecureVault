@@ -10,6 +10,7 @@ public final class CamposOrden {
 
     public static final String CAMPO_ORDEN_ID = "ordenId";
     public static final String CAMPO_SOLICITANTE_ID = "solicitanteId";
+    public static final String CAMPO_NOMBRE_SOLICITANTE = "nombreSolicitante";
     public static final String CAMPO_AUTORIZADOR_ID = "autorizadorId";
     public static final String CAMPO_MONTO = "monto";
     public static final String CAMPO_BENEFICIARIO = "beneficiario";

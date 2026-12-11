@@ -128,6 +128,8 @@ import securevault.server.seguridad.Token;
             campos.put(prefijo + CamposOrden.CAMPO_ORDEN_ID, resumen.getFolio().toString());
             campos.put(prefijo + CamposOrden.CAMPO_SOLICITANTE_ID,
                     resumen.getSolicitanteId().toString());
+            campos.put(prefijo + CamposOrden.CAMPO_NOMBRE_SOLICITANTE,
+                    resumen.getNombreSolicitante());
             campos.put(prefijo + CamposOrden.CAMPO_MONTO, resumen.getMonto().toString());
             campos.put(prefijo + CamposOrden.CAMPO_BENEFICIARIO,
                     resumen.getBeneficiario().toString());
@@ -206,6 +208,7 @@ import securevault.server.seguridad.Token;
         campos.put(CamposOrden.CAMPO_ORDEN_ID, resumen.getFolio().toString());
         campos.put(CamposOrden.CAMPO_SOLICITANTE_ID,
                 resumen.getSolicitanteId().toString());
+        campos.put(CamposOrden.CAMPO_NOMBRE_SOLICITANTE, resumen.getNombreSolicitante());
         campos.put(CamposOrden.CAMPO_MONTO, resumen.getMonto().toString());
         campos.put(CamposOrden.CAMPO_BENEFICIARIO,
                 resumen.getBeneficiario().toString());

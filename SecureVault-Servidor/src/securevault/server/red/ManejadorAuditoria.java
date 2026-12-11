@@ -7,10 +7,12 @@ package securevault.server.red;
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import securevault.comun.protocolo.CodigoError;
@@ -18,6 +20,7 @@ import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
 import securevault.server.datos.modelo.EventoBitacora;
 import securevault.server.datos.repository.BitacoraRepository;
+import securevault.server.datos.repository.UsuarioRepository;
 import securevault.server.seguridad.ResultadoAuditoriaBitacora;
 import securevault.server.seguridad.ServicioBitacora;
 
@@ -29,11 +32,13 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
 
     private final BitacoraRepository repositorio;
     private final ServicioBitacora bitacora;
+    private final UsuarioRepository usuarios;
 
     public ManejadorAuditoria(
-            BitacoraRepository repositorio, ServicioBitacora bitacora) {
+            BitacoraRepository repositorio, ServicioBitacora bitacora, UsuarioRepository usuarios) {
         this.repositorio = Objects.requireNonNull(repositorio);
         this.bitacora = Objects.requireNonNull(bitacora);
+        this.usuarios = Objects.requireNonNull(usuarios);
     }
 
     @Override
@@ -59,6 +64,11 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
             long ultimo = cantidad == 0 ? posterior : eventos.get(cantidad - 1).getEventoId();
             Map<String, String> campos = crearCabecera(
                     cantidad, eventos.size() > EVENTOS_POR_PAGINA, ultimo);
+            Set<Long> usuarioIds = new HashSet<>();
+            for (int indice = 0; indice < cantidad; indice++) {
+                agregarUsuario(usuarioIds, eventos.get(indice).getUsuarioId());
+            }
+            Map<Long, String> nombres = usuarios.buscarNombresPorUsuarioIds(usuarioIds);
             for (int indice = 0; indice < cantidad; indice++) {
                 EventoBitacora evento = eventos.get(indice);
                 String prefijo = "evento." + indice + ".";
@@ -66,6 +76,7 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
                 campos.put(prefijo + "fechaEpochMs", Long.toString(evento.getFechaEpochMs()));
                 campos.put(prefijo + "usuarioId", evento.getUsuarioId() == null
                         ? "" : Long.toString(evento.getUsuarioId()));
+                campos.put(prefijo + Mensaje.CAMPO_NOMBRE_USUARIO, nombreDe(nombres, evento.getUsuarioId()));
                 campos.put(prefijo + "accion", evento.getAccion());
                 campos.put(prefijo + "resultado", evento.getResultado());
                 campos.put(prefijo + "detalle", evento.getDetalle());
@@ -97,6 +108,11 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
                     cantidad, pagina.size() > EVENTOS_POR_PAGINA, ultimo);
             campos.put("totalAuditados", Integer.toString(resultados.size()));
             campos.put("totalCorrompidos", Integer.toString(corrompidos));
+            Set<Long> usuarioIds = new HashSet<>();
+            for (int indice = 0; indice < cantidad; indice++) {
+                agregarUsuario(usuarioIds, pagina.get(indice).getUsuarioId());
+            }
+            Map<Long, String> nombres = usuarios.buscarNombresPorUsuarioIds(usuarioIds);
             for (int indice = 0; indice < cantidad; indice++) {
                 ResultadoAuditoriaBitacora resultado = pagina.get(indice);
                 String prefijo = "auditoria." + indice + ".";
@@ -104,6 +120,7 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
                 campos.put(prefijo + "fechaEpochMs", Long.toString(resultado.getFechaEpochMs()));
                 campos.put(prefijo + "usuarioId", resultado.getUsuarioId() == null
                         ? "" : Long.toString(resultado.getUsuarioId()));
+                campos.put(prefijo + Mensaje.CAMPO_NOMBRE_USUARIO, nombreDe(nombres, resultado.getUsuarioId()));
                 campos.put(prefijo + "accion", resultado.getAccion());
                 campos.put(prefijo + "estado", resultado.isVerificado()
                         ? "VERIFICADO" : "CORROMPIDO");
@@ -114,6 +131,17 @@ public final class ManejadorAuditoria implements ManejadorMensaje {
             REGISTRO.log(Level.SEVERE, "No se pudo verificar la bitácora.", excepcion);
             return Mensaje.crearError(CodigoError.ERROR_INTERNO);
         }
+    }
+
+    private static void agregarUsuario(Set<Long> usuarioIds, Long usuarioId) {
+        if (usuarioId != null) {
+            usuarioIds.add(usuarioId);
+        }
+    }
+
+    private static String nombreDe(Map<Long, String> nombres, Long usuarioId) {
+        String nombre = usuarioId == null ? null : nombres.get(usuarioId);
+        return nombre == null ? "" : nombre;
     }
 
     private static Map<String, String> crearCabecera(int cantidad, boolean hayMas, long ultimo) {

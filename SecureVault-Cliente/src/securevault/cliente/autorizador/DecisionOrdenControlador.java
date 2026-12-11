@@ -50,9 +50,6 @@ public final class DecisionOrdenControlador {
 
     private static final Logger REGISTRO = Logger.getLogger(DecisionOrdenControlador.class.getName());
     private static final String MENSAJE_FALLA_DECISION = "No se pudo completar la decisión de la orden.";
-    private static final String PREFIJO_CAUSA = " Causa: ";
-    private static final String SEPARADOR_CAUSA = ": ";
-    private static final String CAUSA_DESCONOCIDA = "desconocida";
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
             .withZone(ZoneId.systemDefault());
 
@@ -124,7 +121,7 @@ public final class DecisionOrdenControlador {
         this.estadoDeseado = estadoDeseado;
         titulo.setText(estadoDeseado == EstadoOrden.AUTORIZADA ? "Autorizar orden" : "Rechazar orden");
         resumen.setText("Folio " + detalle.getResumen().getFolio() + " · Solicitante "
-                + detalle.getResumen().getSolicitanteId() + " · Monto " + detalle.getResumen().getMonto());
+                + detalle.getResumen().getNombreSolicitante() + " · Monto " + detalle.getResumen().getMonto());
         etiquetaMotivo.setText(estadoDeseado == EstadoOrden.RECHAZADA ? "Motivo del rechazo (obligatorio)" : "Motivo (opcional)");
         botonSolicitar.setText("Firmar y solicitar código");
         botonConfirmar.setText(estadoDeseado == EstadoOrden.AUTORIZADA ? "Confirmar autorización" : "Confirmar rechazo");
@@ -369,34 +366,13 @@ public final class DecisionOrdenControlador {
             Alertas.advertencia(estado, sesionRechazada ? "La sesión venció. Inicia sesión de nuevo."
                     : "El código ya no está disponible. Solicita uno nuevo.");
         } else if (causa instanceof GeneralSecurityException) {
-            descartarPendiente(); Alertas.error(estado, "No se pudo verificar el archivo o firmar la decisión. Revisa tu archivo de firma."
-                    + PREFIJO_CAUSA + describirCausa(causa));
+            descartarPendiente(); Alertas.error(estado, "No se pudo verificar el archivo o firmar la decisión. Revisa tu archivo de firma.");
         } else {
             descartarPendiente();
             Alertas.error(estado, "No se pudo preparar la firma o solicitar el código. Revisa el archivo, la contraseña y la conexión."
-                    + (crearArchivo ? "" : " Conserva el mismo archivo para volver a intentarlo.")
-                    + PREFIJO_CAUSA + describirCausa(causa));
+                    + (crearArchivo ? "" : " Conserva el mismo archivo para volver a intentarlo."));
         }
         programarCaducidad(); actualizarControles();
-    }
-
-    private static String describirCausa(Throwable causa) {
-        String descripcion = CAUSA_DESCONOCIDA;
-        if (causa != null) {
-            Throwable raiz = causa;
-            boolean tieneCausaInterna = raiz.getCause() != null && raiz.getCause() != raiz;
-            while (tieneCausaInterna) {
-                raiz = raiz.getCause();
-                tieneCausaInterna = raiz.getCause() != null && raiz.getCause() != raiz;
-            }
-            String mensajeRaiz = raiz.getMessage();
-            boolean tieneMensaje = mensajeRaiz != null && !mensajeRaiz.isEmpty();
-            descripcion = raiz.getClass().getSimpleName();
-            if (tieneMensaje) {
-                descripcion = descripcion + SEPARADOR_CAUSA + mensajeRaiz;
-            }
-        }
-        return descripcion;
     }
 
     @FXML

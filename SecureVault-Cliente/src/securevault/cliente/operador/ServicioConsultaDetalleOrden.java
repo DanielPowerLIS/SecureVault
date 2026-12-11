@@ -115,6 +115,7 @@ public final class ServicioConsultaDetalleOrden {
             throw new IOException("La orden recibida ya no está pendiente.");
         }
         ResumenOrden resumen = new ResumenOrden(folioRecibido, solicitante,
+                leerCampo(respuesta, CamposOrden.CAMPO_NOMBRE_SOLICITANTE),
                 new Monto(leerCampo(respuesta, CamposOrden.CAMPO_MONTO)),
                 new Beneficiario(leerCampo(respuesta, CamposOrden.CAMPO_BENEFICIARIO)),
                 new Descripcion(leerCampo(respuesta, CamposOrden.CAMPO_DESCRIPCION)),
@@ -166,7 +167,7 @@ public final class ServicioConsultaDetalleOrden {
 
     private static void validarCampos(Mensaje respuesta, int cantidad, boolean numerados) throws IOException {
         Set<String> esperados = new HashSet<>(Arrays.asList(CamposOrden.CAMPO_ORDEN_ID,
-                CamposOrden.CAMPO_SOLICITANTE_ID, CamposOrden.CAMPO_MONTO,
+                CamposOrden.CAMPO_SOLICITANTE_ID, CamposOrden.CAMPO_NOMBRE_SOLICITANTE, CamposOrden.CAMPO_MONTO,
                 CamposOrden.CAMPO_BENEFICIARIO, CamposOrden.CAMPO_DESCRIPCION,
                 CamposOrden.CAMPO_ESTADO, CamposOrden.CAMPO_FECHA_CREACION_EPOCH_MS,
                 CamposOrden.CAMPO_FIRMA_SOLICITANTE, CamposOrden.CAMPO_LLAVE_PUBLICA));

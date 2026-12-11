@@ -27,6 +27,8 @@ import securevault.comun.protocolo.TipoMensaje;
  */
 public final class ServicioConsultaOrdenes {
 
+    private static final int CAMPOS_POR_ORDEN = 8;
+
     private final ConexionServidor conexion;
 
     public ServicioConsultaOrdenes(ConexionServidor conexion) {
@@ -84,7 +86,7 @@ public final class ServicioConsultaOrdenes {
             }
             long cantidad = leerNumero(respuesta, CamposOrden.CAMPO_CANTIDAD);
             long siguienteFolio = leerNumero(respuesta, CamposOrden.CAMPO_SIGUIENTE_FOLIO);
-            if (cantidad > limite || respuesta.getCampos().size() != 2 + cantidad * 7) {
+            if (cantidad > limite || respuesta.getCampos().size() != 2 + cantidad * CAMPOS_POR_ORDEN) {
                 throw new IOException("La cantidad de órdenes recibida no es válida.");
             }
 
@@ -106,6 +108,7 @@ public final class ServicioConsultaOrdenes {
                 ordenes.add(new ResumenOrden(
                         new Folio(leerNumero(respuesta, prefijo + CamposOrden.CAMPO_ORDEN_ID)),
                         solicitante,
+                        leerCampo(respuesta, prefijo + CamposOrden.CAMPO_NOMBRE_SOLICITANTE),
                         new Monto(leerCampo(respuesta, prefijo + CamposOrden.CAMPO_MONTO)),
                         new Beneficiario(leerCampo(
                                 respuesta, prefijo + CamposOrden.CAMPO_BENEFICIARIO)),

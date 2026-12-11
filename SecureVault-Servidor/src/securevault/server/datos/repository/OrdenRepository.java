@@ -277,10 +277,11 @@ public final class OrdenRepository {
             UsuarioId solicitanteId, long folioPosterior, int limite)
             throws SQLException, ExcepcionCifrado {
 
-        String sql = "SELECT orden_id, solicitante_id, monto_cifrado, "
-                + "beneficiario_cifrado, descripcion_cifrada, estado, creada_en "
-                + "FROM ordenes WHERE solicitante_id = ? AND orden_id > ? "
-                + "ORDER BY orden_id ASC LIMIT ?";
+        String sql = "SELECT o.orden_id, o.solicitante_id, u.nombre_usuario, o.monto_cifrado, "
+                + "o.beneficiario_cifrado, o.descripcion_cifrada, o.estado, o.creada_en "
+                + "FROM ordenes o JOIN usuarios u ON u.usuario_id = o.solicitante_id "
+                + "WHERE o.solicitante_id = ? AND o.orden_id > ? "
+                + "ORDER BY o.orden_id ASC LIMIT ?";
         return consultarResumenes(sql, solicitanteId, folioPosterior, limite);
     }
 
@@ -288,11 +289,12 @@ public final class OrdenRepository {
             UsuarioId autorizadorId, long folioPosterior, int limite)
             throws SQLException, ExcepcionCifrado {
 
-        String sql = "SELECT orden_id, solicitante_id, monto_cifrado, "
-                + "beneficiario_cifrado, descripcion_cifrada, estado, creada_en "
-                + "FROM ordenes WHERE estado = 'PENDIENTE' "
-                + "AND solicitante_id <> ? AND orden_id > ? "
-                + "ORDER BY orden_id ASC LIMIT ?";
+        String sql = "SELECT o.orden_id, o.solicitante_id, u.nombre_usuario, o.monto_cifrado, "
+                + "o.beneficiario_cifrado, o.descripcion_cifrada, o.estado, o.creada_en "
+                + "FROM ordenes o JOIN usuarios u ON u.usuario_id = o.solicitante_id "
+                + "WHERE o.estado = 'PENDIENTE' "
+                + "AND o.solicitante_id <> ? AND o.orden_id > ? "
+                + "ORDER BY o.orden_id ASC LIMIT ?";
         return consultarResumenes(sql, autorizadorId, folioPosterior, limite);
     }
 
@@ -328,7 +330,7 @@ public final class OrdenRepository {
         int maximoDocumentoCifrado = DocumentoRespaldo.TAMANO_MAXIMO_BYTES + 28;
         String sql = "SELECT o.orden_id, o.solicitante_id, o.monto_cifrado, "
                 + "o.beneficiario_cifrado, o.descripcion_cifrada, o.estado, o.creada_en, "
-                + "o.firma_solicitante, u.llave_publica_rsa, d.documento_id, d.nombre_archivo_cifrado, "
+                + "o.firma_solicitante, u.nombre_usuario, u.llave_publica_rsa, d.documento_id, d.nombre_archivo_cifrado, "
                 + "d.tipo_mime_cifrado, d.hash_archivo, "
                 + "CASE WHEN OCTET_LENGTH(d.contenido_cifrado) BETWEEN 29 AND "
                 + maximoDocumentoCifrado + " THEN d.contenido_cifrado ELSE NULL END "
@@ -480,10 +482,11 @@ public final class OrdenRepository {
         try {
             Folio folio = new Folio(resultado.getLong("orden_id"));
             UsuarioId solicitanteId = new UsuarioId(resultado.getLong("solicitante_id"));
+            String nombreSolicitante = resultado.getString("nombre_usuario");
             String estado = resultado.getString("estado");
             Timestamp creadaEn = resultado.getTimestamp("creada_en");
-            if (estado == null || creadaEn == null) {
-                throw new SQLException("La orden no tiene estado o fecha de creación.");
+            if (estado == null || creadaEn == null || nombreSolicitante == null) {
+                throw new SQLException("La orden no tiene estado, fecha de creación o solicitante.");
             }
 
             Monto monto = new Monto(descifrarTexto(resultado, "monto_cifrado",
@@ -495,7 +498,7 @@ public final class OrdenRepository {
                     resultado, "descripcion_cifrada", folio, solicitanteId,
                     Campo.DESCRIPCION));
 
-            return new ResumenOrden(folio, solicitanteId, monto, beneficiario,
+            return new ResumenOrden(folio, solicitanteId, nombreSolicitante, monto, beneficiario,
                     descripcion, EstadoOrden.valueOf(estado), creadaEn.getTime());
         } catch (IllegalArgumentException excepcion) {
             throw new SQLException(

@@ -110,7 +110,7 @@ public class SecureVaultServidor {
                 ManejadorMensaje auditoriaProtegida = new ManejadorProtegido(
                         tokens,
                         bitacora,
-                        new ManejadorAuditoria(bitacoraRepositorio, bitacora),
+                        new ManejadorAuditoria(bitacoraRepositorio, bitacora, usuarios),
                         Collections.singleton("AUDITOR"));
                 despachador.registrar(
                         TipoMensaje.CONSULTAR_BITACORA, auditoriaProtegida);

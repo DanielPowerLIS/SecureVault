@@ -13,10 +13,6 @@ import java.util.Objects;
 import securevault.comun.cifrado.CifradorHibrido;
 import securevault.comun.cifrado.ExcepcionCifrado;
 
-/**
- * Construye la segunda petición del inicio de sesión. El código MFA viaja
- * cifrado; el identificador del desafío solo correlaciona ambas fases.
- */
 public final class SolicitudVerificacionMfaSegura {
 
     private static final int DIGITOS_CODIGO = 6;
@@ -24,16 +20,6 @@ public final class SolicitudVerificacionMfaSegura {
 
     private final CifradorHibrido cifrador = new CifradorHibrido();
 
-    /**
-     * Crea la petición cifrando el código y consume el arreglo recibido.
-     *
-     * @param desafioMfaId identificador devuelto por la primera fase
-     * @param codigoMfa código de seis dígitos recibido por correo
-     * @param llavePublicaServidor llave pública RSA confiable del servidor
-     * @return mensaje VERIFICAR_CODIGO_MFA
-     * @throws ExcepcionCifrado si falla el cifrado híbrido
-     * @throws CharacterCodingException si el código no puede codificarse como UTF-8
-     */
     public Mensaje crear(
             String desafioMfaId,
             char[] codigoMfa,

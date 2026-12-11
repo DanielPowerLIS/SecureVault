@@ -86,9 +86,6 @@ public class PantallaDetalleOrdenControlador implements Initializable {
     private boolean sesionRechazada;
     private boolean ventanaCerrada;
 
-    /**
-     * Initializes the controller class.
-     */
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         columnaNombreDocumento.setCellValueFactory(celda ->

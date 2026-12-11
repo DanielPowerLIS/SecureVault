@@ -31,7 +31,7 @@ public final class ContenidoFirmableOrden {
 
     private ContenidoFirmableOrden() {
     }
-    
+
     public static byte[] paraRegistro(
             UsuarioId solicitanteId,
             Monto monto,

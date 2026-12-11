@@ -14,7 +14,6 @@ import securevault.cliente.seguridad.AlmacenLlavesUsuario;
 import securevault.cliente.seguridad.GeneradorCertificadoUsuario;
 import securevault.cliente.seguridad.GeneradorLlavesUsuario;
 
-/** Prueba local con llaves, contraseña y archivos temporales de prueba. */
 public final class PruebaAlmacenLlavesUsuario {
 
     public static void main(String[] args) throws Exception {

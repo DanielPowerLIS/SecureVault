@@ -62,7 +62,6 @@ public final class ManejadorProtegido implements ManejadorMensaje {
     }
 
 
-    /** Valida token y rol, atiende la petición y la deja registrada en la bitácora. */
     @Override
     public Mensaje atender(Mensaje peticion) {
         Mensaje respuesta;
@@ -97,7 +96,6 @@ public final class ManejadorProtegido implements ManejadorMensaje {
         return manejador.atender(peticion);
     }
 
-    /** Guarda la operación en la bitácora; devuelve false si no se pudo. */
     private boolean registrarEvento(
             Long usuarioId,
             Mensaje peticion,

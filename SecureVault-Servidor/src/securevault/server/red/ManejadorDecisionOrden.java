@@ -98,10 +98,10 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
         } catch (ExcepcionCifrado excepcion) {
             error = CodigoError.INTEGRIDAD_ORDEN_INVALIDA;
         } catch (SQLException | GeneralSecurityException | IOException excepcion) {
-            REGISTRO.log(Level.SEVERE, "No se pudo procesar la decisión de la orden.");
+            REGISTRO.log(Level.SEVERE, "No se pudo procesar la decisión de la orden.", excepcion);
             error = CodigoError.ERROR_INTERNO;
         } catch (RuntimeException excepcion) {
-            REGISTRO.log(Level.SEVERE, "Falló el procesamiento de la decisión de la orden.");
+            REGISTRO.log(Level.SEVERE, "Falló el procesamiento de la decisión de la orden.", excepcion);
             error = CodigoError.ERROR_INTERNO;
         }
         if (!registrarRechazo(peticion.getTipo(), usuarioId, error)) {
@@ -271,7 +271,7 @@ public final class ManejadorDecisionOrden implements ManejadorMensaje {
                     "Decisión no confirmada: " + error.name() + ".", System.currentTimeMillis());
             return true;
         } catch (SQLException | GeneralSecurityException | RuntimeException excepcion) {
-            REGISTRO.log(Level.SEVERE, "No se pudo registrar el rechazo de la decisión.");
+            REGISTRO.log(Level.SEVERE, "No se pudo registrar el rechazo de la decisión.", excepcion);
             return false;
         }
     }

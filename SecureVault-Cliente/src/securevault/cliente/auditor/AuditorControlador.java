@@ -30,7 +30,6 @@ import securevault.comun.protocolo.CodigoError;
 import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.TipoMensaje;
 
-/** Controla la consulta y auditoría de la bitácora de seguridad. */
 public final class AuditorControlador {
 
     private static final DateTimeFormatter FORMATO_FECHA =
@@ -266,7 +265,6 @@ public final class AuditorControlador {
         pagina.setText("Página " + (indicePagina + 1));
     }
 
-    /** Revoca el token en el servidor y regresa a la pantalla de inicio de sesión. */
     @FXML
     private void cerrarSesion() {
         String mensaje = MENSAJE_SESION_CERRADA;

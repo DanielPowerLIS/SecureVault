@@ -18,7 +18,7 @@ import securevault.cliente.vista.controlador.LoginControlador;
  * @author jdani
  */
 public class SecureVaultCliente extends Application {
-    
+
     @Override
     public void start(Stage primaryStage) throws IOException {
         FXMLLoader cargador = new FXMLLoader(
@@ -59,11 +59,8 @@ public class SecureVaultCliente extends Application {
         primaryStage.show();
     }
 
-    /**
-     * @param args the command line arguments
-     */
     public static void main(String[] args) {
         launch(args);
     }
-    
+
 }

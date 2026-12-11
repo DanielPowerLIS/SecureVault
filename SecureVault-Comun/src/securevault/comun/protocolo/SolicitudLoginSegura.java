@@ -13,17 +13,6 @@ import java.util.Objects;
 import securevault.comun.cifrado.CifradorHibrido;
 import securevault.comun.cifrado.ExcepcionCifrado;
 
-/**
- * Construye una petición de inicio de sesión sin colocar la contraseña ni
- * los datos sensibles como texto claro en los campos de {@link Mensaje}.
- *
- * El formato cifrado es:
- * [longitud usuario][usuario UTF-8]
- * [longitud contraseña][contraseña UTF-8]
- *
- * El extremo que descifra debe usar exactamente este formato y limpiar las
- * la matriz de contraseña después de verificarla.
- */
 public final class SolicitudLoginSegura {
 
     private static final int MAX_USUARIO_BYTES = 128;
@@ -31,26 +20,10 @@ public final class SolicitudLoginSegura {
 
     private final CifradorHibrido cifrador;
 
-    /**
-     * Crea la fábrica de solicitudes con cifrado híbrido.
-     */
     public SolicitudLoginSegura() {
         this.cifrador = new CifradorHibrido();
     }
 
-    /**
-     * Construye el mensaje de inicio de sesión.
-     *
-     * Este método consume y limpia la matriz de contraseña recibida.
-     * La llave pública del servidor no es secreta y no se limpia aquí.
-     *
-     * @param usuario identificador de la cuenta
-     * @param contrasena contraseña en una matriz mutable
-     * @param llavePublicaServidor llave pública RSA confiable del servidor
-     * @return mensaje INICIAR_SESION con el paquete cifrado en Base64
-     * @throws ExcepcionCifrado si el cifrado híbrido falla
-     * @throws CharacterCodingException si una matriz no se puede codificar como UTF-8
-     */
     public Mensaje crear(
             String usuario,
             char[] contrasena,

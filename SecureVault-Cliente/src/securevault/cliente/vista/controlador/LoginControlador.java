@@ -22,12 +22,9 @@ import securevault.comun.protocolo.Mensaje;
 import securevault.comun.protocolo.SolicitudLoginSegura;
 import securevault.comun.protocolo.TipoMensaje;
 
-/** Controla la primera etapa visual del inicio de sesión. */
 public final class LoginControlador {
 
-    /** Igual al tamaño de usuarios.nombre_usuario en MySQL. */
     private static final int MAX_USUARIO = 80;
-    /** Tope del campo; la base guarda el hash, no la contraseña. */
     private static final int MAX_CONTRASENIA = 128;
 
     private static final String RUTA_PANTALLA_MFA =
@@ -70,7 +67,6 @@ public final class LoginControlador {
     private ConexionServidor conexion;
     private PublicKey llavePublicaServidor;
 
-    /** Configura dependencias cuando estén disponibles en el arranque. */
     public void configurar(
             ConexionServidor conexion,
             PublicKey llavePublicaServidor) {
@@ -83,7 +79,6 @@ public final class LoginControlador {
         Alertas.informacion(estado, mensaje);
     }
 
-    /** Impide escribir más caracteres de los permitidos en cada campo. */
     @FXML
     private void initialize() {
         campoUsuario.setTextFormatter(limitarLongitud(MAX_USUARIO));
@@ -164,12 +159,10 @@ public final class LoginControlador {
         }
     }
 
-    /** Muestra el aviso en un diálogo asociado a la ventana del login. */
     private void avisar(String mensaje) {
         Alertas.advertencia(estado, mensaje);
     }
 
-    /** Traduce el código de error del servidor a un mensaje para el usuario. */
     private static String describirError(Mensaje respuesta) {
         String codigo = null;
         if (respuesta != null) {
@@ -184,14 +177,12 @@ public final class LoginControlador {
         return mensaje;
     }
 
-    /** Crea el formateador que limita el campo al máximo de caracteres. */
     private static TextFormatter<String> limitarLongitud(int maximo) {
         UnaryOperator<TextFormatter.Change> filtro =
                 cambio -> aceptarSiCabe(cambio, maximo);
         return new TextFormatter<>(filtro);
     }
 
-    /** Devuelve el cambio si el texto cabe en el máximo, o null para descartarlo. */
     private static TextFormatter.Change aceptarSiCabe(
             TextFormatter.Change cambio, int maximo) {
         boolean cabe = cambio.getControlNewText().length() <= maximo;

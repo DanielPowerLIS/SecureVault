@@ -14,17 +14,11 @@ final class LimitadorPeticiones {
     private final int maximoPorSegundo;
     private final Map<String, Ventana> ventanas;
 
-    /**
-     * Guarda cuántas peticiones por segundo acepta de cada IP.
-     */
     LimitadorPeticiones(int maximoPorSegundo) {
         this.maximoPorSegundo = maximoPorSegundo;
         this.ventanas = new ConcurrentHashMap<>();
     }
 
-    /**
-     * Cuenta la petición de la IP y dice si todavía está dentro del límite del segundo actual.
-     */
     boolean permitir(String ip) {
         long segundoActual = System.currentTimeMillis() / MILISEGUNDOS_POR_SEGUNDO;
         Ventana ventana = ventanas.compute(ip, (clave, anterior) -> Ventana.contar(anterior, segundoActual));
@@ -41,9 +35,6 @@ final class LimitadorPeticiones {
             this.peticiones = peticiones;
         }
 
-        /**
-         * Empieza en 1 si cambió el segundo; si no, suma una petición.
-         */
         private static Ventana contar(Ventana anterior, long segundoActual) {
             boolean esSegundoNuevo = anterior == null || anterior.segundo != segundoActual;
             Ventana siguiente;
